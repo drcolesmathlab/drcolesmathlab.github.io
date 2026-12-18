@@ -590,6 +590,79 @@ module.exports = {
         { id: 'limits',      label: 'Limits',       heading: 'Honest limits' },
       ],
     },
+
+    {
+      slug: 'slope-laser',
+      title: 'Slope Laser',
+      subtitle: 'Aim with the slope formula',
+      blurb:
+        'Bounce a laser off mirrors and onto a target. Fill in the slope formula for each ' +
+        'leg of the path, work out the slope, then fire and watch where your numbers ' +
+        'send the beam.',
+      published: true,
+
+      category: 'algebra',
+      dateAdded: '2026-12-18',
+      // Dr. Cole chose Algebra and the Grade 8 tag on 2026-12-18. No standards code is
+      // cited on the page yet (same rule as Scientific Notation Explorer): the likely
+      // fit is CCSS-M 8.F.B.4, to be confirmed against PA Core first.
+      grade: 'Grade 8',
+      tags: ['Slope formula', 'Coordinate plane', 'Rise over run'],
+
+      // Written in this repo, for this site: there is no upstream to vendor from.
+      // Classic scripts, Canvas 2D, no libraries. `node tools/test-slope-laser.js`
+      // checks the puzzle generator, the answer checking and the colour contrast.
+      payload: 'apps/slope-laser/index.html',
+      // Two columns from 880px: the grid (a square as tall as the frame allows) beside
+      // the formula card. The Fire button sticks to the bottom of the frame, so a
+      // 645px frame (a 768px Chromebook screen) never hides it.
+      frame: { height: 'clamp(640px, 84vh, 960px)' },
+
+      storageKeys: ['mathlab.slope-laser.progress', 'mathlab.slope-laser.settings'],
+      thirdParty: [],
+
+      // Tested 2026-12-18 in headless Chromium: axe (WCAG 2.1 A/AA + best practice) on the
+      // start, a missed shot, the result and both dialogs, at 1280 and 375 px; and a
+      // keyboard-only round (Tab, Enter, arrows) through a miss and a hit.
+      a11y: {
+        keyboard: 'full',
+        liveRegion: true,
+        notes:
+          'every control is a real button or text box, so the whole game works from the ' +
+          'keyboard: Tab moves through the leg tabs, the five boxes and Fire, Enter moves ' +
+          'to the next empty box, then the next leg, then Fire, and the up and down arrows ' +
+          'move between the top and bottom rows of the fraction. Each box has a spoken ' +
+          'name, the grid carries a text description listing every point and its ' +
+          'coordinates, and every shot is announced in words through a live region: which ' +
+          'leg hit, which missed, which way the beam was off and what to check. Hits and ' +
+          'misses are marked with ✓ and ✗ and with text as well as colour, the leg colours ' +
+          'are backed by numbers and names, nothing is timed, and reduced motion (from ' +
+          'your system or from Settings) shows the beam all at once with no sparks or ' +
+          'shake. An on-screen number pad covers touch screens and classroom boards. The ' +
+          'gaps: the grid is a canvas, so a screen reader gets the points and the result ' +
+          'of each shot in words but cannot explore the picture itself, which is where ' +
+          '“too steep” is actually seen. With Show coordinates turned off the points are ' +
+          'meant to be read from the picture, and the grid’s description still lists ' +
+          'them. And it has been checked with automated tests (axe) and a keyboard-only ' +
+          'round in one browser, not yet with a real screen reader.',
+      },
+
+      og: {
+        title: "Slope Laser — Dr. Cole's Math Lab",
+        description:
+          'Aim a laser off mirrors and onto a target by completing the slope formula for ' +
+          'each leg of its path. Playable in the browser, no sign-up.',
+      },
+
+      sections: [
+        { id: 'play',          label: 'Play',       heading: 'Play it here' },
+        { id: 'how-to-play',   label: 'How to play', heading: 'How to play' },
+        { id: 'rules-scoring', label: 'Scoring',    heading: 'Rules and scoring' },
+        { id: 'skills',        label: 'Skills',     heading: 'What it teaches' },
+        { id: 'tips',          label: 'Tips',       heading: 'Tips' },
+        { id: 'limits',        label: 'Limits',     heading: 'Honest limits' },
+      ],
+    },
   ],
 
   /*

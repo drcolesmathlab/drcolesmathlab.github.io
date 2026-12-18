@@ -44,6 +44,7 @@ tools/vendor-squares-cubes.js vendors Squares & Cubes Explorer (lifts its inline
 tools/vendor-power-crusher.js vendors Power Crusher (byte-for-byte; file list read from its index.html)
 tools/vendor-scientific-notation-explorer.js  vendors Scientific Notation Explorer (same pattern)
 tools/check-external.js     the no-external-origins gate
+tools/test-slope-laser.js   Slope Laser's own test: puzzle generator, answer checking, contrast
 tools/og-cards.html         card templates
 tools/build-og-cards.js     screenshots them into assets/
 .nojekyll                   stops Jekyll from reinterpreting anything
@@ -429,3 +430,16 @@ Then, manually:
   rendered with Playwright's Chromium and the repo's own Nunito
   (`assets/fonts/nunito-variable.woff2`) injected, because `tools/build-og-cards.js`
   re-renders every card and a Linux box would put the others in a fallback font.
+- **Slope Laser is written here, not vendored.** It has no upstream repo: `apps/slope-laser/`
+  is the source (added 2026-12-18). Classic scripts, Canvas 2D, no libraries, sounds made
+  with Web Audio, and two storage keys, `mathlab.slope-laser.progress` and `.settings`.
+  `src/puzzle.js` holds all the math (generation, parsing a typed slope, checking, where a
+  shot goes) with no DOM in it, and `node tools/test-slope-laser.js` runs it in Node:
+  every accepted answer form, each named mistake, 4,000 generated puzzles per level
+  validated from scratch, and the contrast of every colour pair in its stylesheet. Run it
+  after any change to the app. Design decisions worth knowing before changing it:
+  the beam is aimed by the typed slope alone (the formula boxes are checked and cost a star
+  when wrong, but do not stop a hit); a slope is compared as an exact fraction; and a puzzle
+  has at most one horizontal or vertical leg (about 16% each). No standards code is cited on
+  its page until Dr. Cole confirms one. Its OG card was rendered the same way as Scientific
+  Notation Explorer's: Playwright's Chromium with the repo's Nunito injected.

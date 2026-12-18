@@ -1,0 +1,319 @@
+#!/usr/bin/env node
+/*
+ * test-slope-laser.js — checks Slope Laser's math and colours without a browser.
+ *
+ *   1. Answer parsing: every form a student can type for a slope.
+ *   2. Formula checking: both orders of the two points, and each named mistake.
+ *   3. Generation: thousands of puzzles per level, each validated from scratch.
+ *   4. Firing: a correct slope always lands exactly; a wrong one never does.
+ *   5. Contrast: every text and boundary pair in apps/slope-laser/styles.css
+ *      against WCAG 2.1 AA (4.5:1 text, 3:1 large text and control boundaries).
+ *
+ * Lives in tools/, which the site does not publish.
+ *
+ * Usage:  node tools/test-slope-laser.js      (exit 0 = all passed)
+ */
+
+'use strict';
+
+const path = require('path');
+const { Puzzle: P } = require(path.join('..', 'apps', 'slope-laser', 'src', 'puzzle.js'));
+
+let passed = 0, failed = 0;
+function ok(cond, msg) {
+  if (cond) { passed++; return; }
+  failed++;
+  console.error('  ✗ ' + msg);
+}
+function eq(got, want, msg) {
+  ok(JSON.stringify(got) === JSON.stringify(want), `${msg}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+}
+
+/* Seeded generator (mulberry32), so a failure can be reproduced. */
+function rngFrom(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ── 1. parsing ──────────────────────────────────────────────────────────── */
+
+function slope(s) {
+  const r = P.parseSlope(s);
+  if (!r) return null;
+  return r.undef ? 'undef' : r.n + '/' + r.d;
+}
+eq(slope('2'), '2/1', 'whole number');
+eq(slope('-3'), '-3/1', 'negative whole number');
+eq(slope('\u22123'), '-3/1', 'unicode minus');
+eq(slope('6/3'), '2/1', 'unsimplified fraction');
+eq(slope('3/4'), '3/4', 'fraction');
+eq(slope('-3/4'), '-3/4', 'negative fraction');
+eq(slope('3/-4'), '-3/4', 'minus on the bottom');
+eq(slope('-6/-8'), '3/4', 'two minus signs');
+eq(slope(' 6 / 8 '), '3/4', 'spaces');
+eq(slope('(-6)/(8)'), '-3/4', 'brackets');
+eq(slope('0'), '0/1', 'zero');
+eq(slope('0/5'), '0/1', 'zero over a number');
+eq(slope('0/-5'), '0/1', 'zero over a negative');
+eq(slope('1.5'), '3/2', 'decimal');
+eq(slope('-0.25'), '-1/4', 'negative decimal');
+eq(slope('.5'), '1/2', 'decimal with no leading zero');
+eq(slope('1 1/2'), '3/2', 'mixed number');
+eq(slope('-2 1/4'), '-9/4', 'negative mixed number');
+eq(slope('undefined'), 'undef', 'undefined');
+eq(slope('Undefined'), 'undef', 'Undefined, capitalised');
+eq(slope('und'), 'undef', 'und');
+eq(slope('5/0'), 'undef', 'a number over zero reads as undefined');
+eq(slope('0/0'), null, 'zero over zero is not a slope');
+eq(slope(''), null, 'empty');
+eq(slope('-'), null, 'a lone minus');
+eq(slope('/'), null, 'a lone slash');
+eq(slope('3/'), null, 'unfinished fraction');
+eq(slope('abc'), null, 'letters');
+eq(slope('no slope'), null, '"no slope" is ambiguous, so it is not accepted');
+eq(slope('1/2/3'), null, 'two slashes');
+ok(P.parseSlope('3/4').simplest === true, '3/4 is in lowest terms');
+ok(P.parseSlope('6/8').simplest === false, '6/8 is not in lowest terms');
+ok(P.parseSlope('4/1').simplest === false, '4/1 is not the simplest form');
+
+eq(P.parseInteger('7'), 7, 'integer');
+eq(P.parseInteger('-7'), -7, 'negative integer');
+eq(P.parseInteger('\u22127'), -7, 'integer with unicode minus');
+eq(P.parseInteger('0'), 0, 'zero');
+eq(P.parseInteger(''), null, 'empty box');
+eq(P.parseInteger('-'), null, 'lone minus in a box');
+eq(P.parseInteger('1.5'), null, 'a decimal is not a coordinate');
+eq(P.parseInteger('3/4'), null, 'a fraction is not a coordinate');
+
+eq(P.fmtSlope(P.parseSlope('-6/8')), '\u22123/4', 'display of a negative fraction');
+eq(P.fmtSlope(P.parseSlope('4/2')), '2', 'display of a whole number');
+eq(P.fmtSlope(P.parseSlope('0/3')), '0', 'display of zero (never -0)');
+eq(P.fmtSlope(P.parseSlope('0/-3')), '0', 'display of zero from a negative bottom');
+eq(P.fmtSlope({ undef: true }), 'undefined', 'display of undefined');
+eq(P.saySlope(P.parseSlope('-3/4')), 'negative 3 over 4', 'spoken form');
+
+/* ── 2. formula and slope checking ───────────────────────────────────────── */
+
+// Laser (2, 1) -> Mirror A (5, 7) -> Target (9, 3).   Slopes: 6/3 = 2, then -4/4 = -1.
+const demo = {
+  level: 1, min: 0, max: 10,
+  nodes: [
+    { kind: 'laser', name: 'Laser', short: 'Laser', x: 2, y: 1 },
+    { kind: 'mirror', name: 'Mirror A', short: 'A', x: 5, y: 7 },
+    { kind: 'target', name: 'Target', short: 'Target', x: 9, y: 3 }
+  ],
+  legs: [{ index: 0, from: 0, to: 1, dx: 3, dy: 6 }, { index: 1, from: 1, to: 2, dx: 4, dy: -4 }]
+};
+function entry(y2, y1, x2, x1, s) { return { y2: String(y2), y1: String(y1), x2: String(x2), x1: String(x1), slope: s }; }
+
+let d = P.diagnose(demo, 0, entry(7, 1, 5, 2, '2'));
+ok(d.complete && d.formula.ok && d.slopeOk, 'leg 1, formula forwards, slope 2');
+d = P.diagnose(demo, 0, entry(1, 7, 2, 5, '6/3'));
+ok(d.formula.ok && d.slopeOk, 'leg 1, points in the other order, slope 6/3');
+d = P.diagnose(demo, 0, entry(1, 7, 2, 5, '-6/-3'));
+ok(d.formula.ok && d.slopeOk, 'leg 1, the other order, slope typed as -6/-3');
+d = P.diagnose(demo, 0, entry(5, 2, 7, 1, '1/2'));
+ok(!d.formula.ok && d.formula.code === 'swapped-xy' && !d.slopeOk && d.slopeCode === 'reciprocal' && d.matchesOwnFormula,
+  'leg 1, x over y: named as swapped, slope named as the reciprocal');
+d = P.diagnose(demo, 0, entry(7, 1, 2, 5, '-2'));
+ok(!d.formula.ok && d.formula.code === 'mixed-order' && d.slopeCode === 'sign' && d.matchesOwnFormula,
+  'leg 1, mixed order: named, and the sign error it causes is named');
+eq(d.formula.marks, { y2: false, y1: false, x2: true, x1: true }, 'mixed order marks the bottom row');
+d = P.diagnose(demo, 0, entry(7, 1, 5, 3, '2'));
+ok(!d.formula.ok && d.formula.code === 'wrong-numbers' && d.slopeOk, 'leg 1, one wrong number but the right slope');
+eq(d.formula.marks, { y2: false, y1: false, x2: false, x1: true }, 'only the wrong box is marked');
+d = P.diagnose(demo, 0, entry(7, 1, 5, 2, '3'));
+ok(d.formula.ok && !d.slopeOk && d.slopeCode === 'arithmetic', 'leg 1, right formula, wrong arithmetic');
+d = P.diagnose(demo, 1, entry(3, 7, 9, 5, '1'));
+ok(d.formula.ok && !d.slopeOk && d.slopeCode === 'sign', 'leg 2, sign error');
+d = P.diagnose(demo, 1, entry(3, 7, 9, 5, '-1'));
+ok(d.formula.ok && d.slopeOk, 'leg 2, slope -1');
+d = P.diagnose(demo, 0, entry(7, 1, 5, '', '2'));
+ok(!d.complete, 'an empty box means the leg is not ready');
+d = P.diagnose(demo, 0, entry(7, 1, 5, 2, ''));
+ok(!d.complete, 'no slope means the leg is not ready');
+
+// A vertical leg and a horizontal leg.
+const special = {
+  level: 2, min: -8, max: 8,
+  nodes: [
+    { kind: 'laser', name: 'Laser', short: 'Laser', x: -3, y: -4 },
+    { kind: 'mirror', name: 'Mirror A', short: 'A', x: -3, y: 5 },
+    { kind: 'mirror', name: 'Mirror B', short: 'B', x: 4, y: 5 },
+    { kind: 'target', name: 'Target', short: 'Target', x: 6, y: -2 }
+  ],
+  legs: [
+    { index: 0, from: 0, to: 1, dx: 0, dy: 9 },
+    { index: 1, from: 1, to: 2, dx: 7, dy: 0 },
+    { index: 2, from: 2, to: 3, dx: 2, dy: -7 }
+  ]
+};
+d = P.diagnose(special, 0, entry(5, -4, -3, -3, 'undefined'));
+ok(d.formula.ok && d.slopeOk, 'vertical leg: undefined');
+d = P.diagnose(special, 0, entry(5, -4, -3, -3, '9/0'));
+ok(d.slopeOk, 'vertical leg: 9/0 is accepted as undefined');
+d = P.diagnose(special, 0, entry(5, -4, -3, -3, '0'));
+ok(!d.slopeOk && d.slopeCode === 'zero-for-undefined', 'vertical leg: 0 is named as the zero/undefined mix-up');
+d = P.diagnose(special, 0, entry(5, -4, -3, -3, '9'));
+ok(!d.slopeOk && d.slopeCode === 'should-be-undefined', 'vertical leg: a number is wrong');
+d = P.diagnose(special, 1, entry(5, 5, 4, -3, '0'));
+ok(d.formula.ok && d.slopeOk, 'horizontal leg: 0');
+d = P.diagnose(special, 1, entry(5, 5, 4, -3, '0/7'));
+ok(d.slopeOk, 'horizontal leg: 0/7');
+d = P.diagnose(special, 1, entry(5, 5, 4, -3, 'undefined'));
+ok(!d.slopeOk && d.slopeCode === 'undefined-for-zero', 'horizontal leg: undefined is named as the mix-up');
+d = P.diagnose(special, 2, entry(-2, 5, 6, 4, '-7/2'));
+ok(d.formula.ok && d.slopeOk, 'negative coordinates: (-2 - 5)/(6 - 4) = -7/2');
+d = P.diagnose(special, 2, entry(-2, 5, 6, 4, '-3.5'));
+ok(d.slopeOk, 'the same slope as a decimal');
+d = P.diagnose(special, 2, entry(-2, 5, 6, 4, '-2/7'));
+ok(!d.slopeOk && d.slopeCode === 'reciprocal', 'reciprocal of a negative slope');
+
+/* ── 3 and 4. generation and firing ──────────────────────────────────────── */
+
+const ROUNDS = 4000;
+P.LEVELS.forEach((L) => {
+  const rng = rngFrom(1000 + L.id);
+  let zero = 0, undef = 0, negCoord = 0, negSlope = 0, bad = 0, fallback = 0;
+  const fb = JSON.stringify(P.FALLBACK[L.id]);
+  for (let r = 0; r < ROUNDS; r++) {
+    const pz = P.generate(L.id, rng);
+    const why = P.validate(pz);
+    if (why) { bad++; if (bad <= 3) console.error(`  ✗ level ${L.id} round ${r}: ${why} ${JSON.stringify(pz.nodes.map((n) => [n.x, n.y]))}`); continue; }
+    if (JSON.stringify(pz.nodes.map((n) => [n.x, n.y])) === fb) fallback++;
+    if (pz.nodes.length !== L.mirrors + 2 || pz.legs.length !== L.mirrors + 1) bad++;
+    if (pz.nodes.some((n) => n.x < 0 || n.y < 0)) negCoord++;
+
+    // Right answers land exactly, in every accepted form; the plan ends on the target.
+    const right = pz.legs.map((leg) => {
+      const A = pz.nodes[leg.from], B = pz.nodes[leg.to];
+      const s = P.legSlope(leg);
+      if (s.undef) undef++; else if (s.n === 0) zero++; else if (s.n < 0) negSlope++;
+      const typed = leg.dx === 0 ? 'undefined' : leg.dy + '/' + leg.dx;   // unsimplified, signs as they fall
+      return entry(B.y, A.y, B.x, A.x, typed);
+    });
+    const plan = P.shotPlan(pz, right, 0.7);
+    const last = plan[plan.length - 1];
+    if (plan.length !== pz.legs.length || plan.some((s) => s.outcome !== 'hit') ||
+        last.end.x !== pz.nodes[pz.nodes.length - 1].x || last.end.y !== pz.nodes[pz.nodes.length - 1].y) {
+      bad++; if (bad <= 3) console.error(`  ✗ level ${L.id} round ${r}: correct slopes did not hit`);
+    }
+    for (let i = 0; i < pz.legs.length; i++) {
+      const dg = P.diagnose(pz, i, right[i]);
+      if (!dg.complete || !dg.formula.ok || !dg.slopeOk) { bad++; break; }
+      // The same leg with the two points the other way round.
+      const flip = entry(right[i].y1, right[i].y2, right[i].x1, right[i].x2, P.fmtSlope(P.legSlope(pz.legs[i])).replace('\u2212', '-'));
+      const df = P.diagnose(pz, i, flip);
+      if (!df.formula.ok || !df.slopeOk) { bad++; break; }
+    }
+
+    // A wrong slope on each leg in turn: the beam stops there and never reaches the target.
+    for (let i = 0; i < pz.legs.length; i++) {
+      const s = P.legSlope(pz.legs[i]);
+      const wrongs = s.undef ? ['0', '1', '-3/2'] : ['undefined', (s.n + 1) + '/' + s.d, (-s.n - 1) + '/' + s.d];
+      for (const w of wrongs) {
+        const tryIt = right.map((e, k) => (k === i ? Object.assign({}, e, { slope: w }) : e));
+        const p2 = P.shotPlan(pz, tryIt, 0.7);
+        const end = p2[p2.length - 1];
+        const lo = pz.min - 0.7, hi = pz.max + 0.7;
+        if (p2.length !== i + 1 || end.outcome === 'hit') { bad++; continue; }
+        if (end.outcome === 'miss') {
+          const onEdge = [end.end.x - lo, hi - end.end.x, end.end.y - lo, hi - end.end.y].some((v) => Math.abs(v) < 1e-9);
+          const inside = end.end.x >= lo - 1e-9 && end.end.x <= hi + 1e-9 && end.end.y >= lo - 1e-9 && end.end.y <= hi + 1e-9;
+          if (!onEdge || !inside) { bad++; if (bad <= 3) console.error(`  ✗ level ${L.id}: a missed beam did not end on the board edge`); }
+        } else if (end.blocker === pz.legs[i].to) { bad++; }
+      }
+    }
+  }
+  const legs = ROUNDS * (L.mirrors + 1);
+  ok(bad === 0, `level ${L.id}: ${bad} bad puzzles or shots in ${ROUNDS}`);
+  ok(fallback < ROUNDS * 0.002, `level ${L.id}: fell back to the fixed puzzle ${fallback} times`);
+  ok(zero > ROUNDS * 0.1 && zero < ROUNDS * 0.22, `level ${L.id}: horizontal legs in ${zero} of ${ROUNDS} puzzles (want about 16%)`);
+  ok(undef > ROUNDS * 0.1 && undef < ROUNDS * 0.22, `level ${L.id}: vertical legs in ${undef} of ${ROUNDS} puzzles (want about 16%)`);
+  ok(negSlope > legs * 0.25, `level ${L.id}: negative slopes on ${negSlope} of ${legs} legs`);
+  if (L.min >= 0) ok(negCoord === 0, `level ${L.id}: no negative coordinates`);
+  else ok(negCoord > ROUNDS * 0.95, `level ${L.id}: negative coordinates in ${negCoord} of ${ROUNDS} puzzles`);
+  console.log(`  level ${L.id}: ${ROUNDS} puzzles — slope 0 in ${(zero / ROUNDS * 100).toFixed(1)}%, undefined in ${(undef / ROUNDS * 100).toFixed(1)}%, ` +
+    `negative slope on ${(negSlope / legs * 100).toFixed(0)}% of legs, fallback ${fallback}`);
+});
+
+// The first puzzle a student ever sees has no special leg.
+{
+  const rng = rngFrom(7);
+  let specialLegs = 0;
+  for (let r = 0; r < 500; r++) {
+    const pz = P.generate(1, rng, { special: 'none' });
+    if (pz.legs.some((l) => l.dx === 0 || l.dy === 0)) specialLegs++;
+  }
+  ok(specialLegs === 0, 'special: none never gives a horizontal or vertical leg');
+}
+
+// The fixed fallback puzzles obey the same rules.
+P.LEVELS.forEach((L) => {
+  const pz = { level: L.id, nodes: P.FALLBACK[L.id].map((p) => ({ x: p[0], y: p[1] })) };
+  eq(P.validate(pz), '', `fallback puzzle for level ${L.id}`);
+});
+
+// The beam's direction when the true leg is vertical and a number was typed.
+eq(P.aimVector({ dx: 0, dy: 5 }, P.parseSlope('2')), { x: 1, y: 2 }, 'vertical leg up, slope 2: fires up and right');
+eq(P.aimVector({ dx: 0, dy: -5 }, P.parseSlope('2')), { x: -1, y: -2 }, 'vertical leg down, slope 2: fires down and left');
+eq(P.aimVector({ dx: -4, dy: 2 }, P.parseSlope('1/2')), { x: -2, y: -1 }, 'leg to the left, slope 1/2: fires left');
+eq(P.aimVector({ dx: 4, dy: 0 }, P.parseSlope('undefined')), { x: 0, y: 1 }, 'horizontal leg, undefined: fires straight up');
+
+/* ── 5. contrast ─────────────────────────────────────────────────────────── */
+
+function lum(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+    v /= 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+function ratio(a, b) {
+  const la = lum(a), lb = lum(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+const css = require('fs').readFileSync(path.join(__dirname, '..', 'apps', 'slope-laser', 'styles.css'), 'utf8');
+const tok = {};
+css.replace(/(--[a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\b/g, (m, k, v) => { if (!(k in tok)) tok[k] = v; return m; });
+const surfaces = ['--bg', '--panel', '--panel-2', '--well'];
+const pairs = [];
+['--ink', '--ink-soft', '--ink-faint', '--brand', '--good', '--gold', '--miss'].forEach((fg) => {
+  surfaces.forEach((bg) => pairs.push([fg, bg, 4.5]));
+});
+surfaces.forEach((bg) => pairs.push(['--line-strong', bg, 3]));
+pairs.push(['--on-brand', '--brand', 4.5], ['--on-brand', '--good', 4.5]);
+// Literal colours used outside the tokens: hover and state surfaces, canvas text, leg colours.
+const literal = [
+  ['#ffffff', '#1d1c3a', 4.5, 'button hover'], ['#a2aacb', '#1d1c3a', 4.5, 'faint text on hover'],
+  ['#ffffff', '#231d05', 4.5, 'a marked box'], ['#ffcc00', '#231d05', 3, 'a marked box border'],
+  ['#eef2ff', '#071a13', 4.5, 'a locked box'], ['#2f7d5b', '#0c0b1d', 3, 'a locked box border'],
+  ['#ffffff', '#10283a', 4.5, 'the Next key'],
+  ['#9aa3c7', '#101331', 4.5, 'axis numbers, grid centre'], ['#9aa3c7', '#060714', 4.5, 'axis numbers, grid edge'],
+  ['#c77dff', '#0c0b1d', 4.5, 'leg 3 violet on a panel'], ['#c77dff', '#141328', 4.5, 'leg 3 violet on a raised panel'],
+  ['#ff9500', '#0c0b1d', 4.5, 'leg 4 orange on a panel'], ['#ff9500', '#141328', 4.5, 'leg 4 orange on a raised panel'],
+  ['#04202b', '#c77dff', 4.5, 'undefined pressed, violet'], ['#04202b', '#ff9500', 4.5, 'undefined pressed, orange'],
+  ['#04202b', '#ffcc00', 4.5, 'undefined pressed, gold'],
+  ['#7077a6', '#060714', 3, 'box border in the well']
+];
+pairs.forEach(([fg, bg, min]) => {
+  ok(tok[fg] && tok[bg], `token ${fg} or ${bg} missing from styles.css`);
+  if (tok[fg] && tok[bg]) {
+    const r = ratio(tok[fg], tok[bg]);
+    ok(r >= min, `contrast ${fg} ${tok[fg]} on ${bg} ${tok[bg]} is ${r.toFixed(2)}:1, needs ${min}:1`);
+  }
+});
+literal.forEach(([fg, bg, min, what]) => {
+  const r = ratio(fg, bg);
+  ok(r >= min, `contrast for ${what}: ${fg} on ${bg} is ${r.toFixed(2)}:1, needs ${min}:1`);
+});
+
+console.log(`\n${failed ? '✗' : '✓'} Slope Laser: ${passed} checks passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);
