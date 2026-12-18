@@ -307,13 +307,25 @@
     $('banner').hidden = true;
   }
 
+  /* How much the banner would cover if it sat at the top (top = 14) or the bottom
+     (top = null) of the grid: points under it count most, near misses a little. */
+  function bannerClash(el, top) {
+    var p = st.puzzle, size = $('boardWrap').clientWidth, span = p.max - p.min + 2 * board.EDGE;
+    var w = el.offsetWidth, h = el.offsetHeight;
+    var x0 = (size - w) / 2, y0 = top === null ? size - 14 - h : top, score = 0;
+    p.nodes.forEach(function (n) {
+      var x = (n.x - p.min + board.EDGE) / span * size, y = (p.max + board.EDGE - n.y) / span * size;
+      var dx = Math.max(x0 - x, 0, x - (x0 + w)), dy = Math.max(y0 - y, 0, y - (y0 + h));
+      var d = Math.sqrt(dx * dx + dy * dy);
+      score += d === 0 ? 3 : d < 40 ? 2 : d < 90 ? 1 : 0;
+    });
+    return score;
+  }
+
   function showBanner(kind, main, sub, stars) {
     hideBanner();
     var el = $('banner');
-    // Sit at whichever edge of the grid has fewer points under it.
-    var p = st.puzzle, third = (p.max - p.min) / 3, up = 0, down = 0;
-    p.nodes.forEach(function (n) { if (n.y > p.max - third) up++; if (n.y < p.min + third) down++; });
-    el.className = 'banner ' + kind + (up > down ? ' low' : '') + (reduced() ? ' still' : '');
+    el.className = 'banner ' + kind + (reduced() ? ' still' : '');
     $('bannerMain').textContent = main;
     $('bannerSub').textContent = sub || '';
     var host = $('bannerStars');
@@ -330,6 +342,7 @@
       host.appendChild(s);
     }
     el.hidden = false;
+    if (bannerClash(el, 14) > bannerClash(el, null)) el.classList.add('low');
     st.bannerTimer = window.setTimeout(function () { el.hidden = true; }, kind === 'win' ? 3200 : 2400);
   }
 
