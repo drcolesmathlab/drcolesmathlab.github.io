@@ -9,6 +9,9 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<!-- One page, two versions. Version A is the default. Version B (walls, and mirrors the
+     student places) is index.html?mode=b; app.js sets data-mode on <html>, and anything
+     marked data-only="a" or data-only="b" shows in that version alone. -->
 <a class="skip" href="#main">Skip to the game</a>
 <div class="app">
 
@@ -16,6 +19,7 @@
     <div class="title">
       <span class="wordmark"><b>Dr. Cole&rsquo;s</b> Math Lab</span>
       <h1>Slope Laser</h1>
+      <span class="mode-tag" data-only="b">Version B</span>
     </div>
     <div class="levels" id="levelBtns" role="group" aria-label="Level">
       <button type="button" class="lvl" data-level="1" aria-pressed="true"><span class="lvl-n">Level 1</span><span class="lvl-d">1 mirror</span></button>
@@ -53,6 +57,13 @@
       <section class="aim" aria-labelledby="aimH">
         <h2 class="sr-only" id="aimH">Aim the laser</h2>
         <p class="mission" id="mission"></p>
+
+        <!-- Version B: the mirrors the student places. Hidden in Version A. -->
+        <div class="tray" id="tray" hidden>
+          <h3 class="tray-h" id="trayH">Mirrors</h3>
+          <div class="tray-list" id="trayList" role="group" aria-labelledby="trayH"></div>
+          <p class="hint" id="trayHint"></p>
+        </div>
 
         <ol class="chips" id="legChips" aria-label="Legs of the path"></ol>
 
@@ -162,8 +173,14 @@
       <button type="button" class="btn" data-close>Close</button>
     </div>
     <ol class="how">
-      <li><b>Read the path.</b> The beam has to leave the laser, bounce off every mirror in order
+      <li data-only="a"><b>Read the path.</b> The beam has to leave the laser, bounce off every mirror in order
         (A, then B, then C) and end on the target. Each stretch between two points is a <b>leg</b>.</li>
+      <li data-only="b"><b>Stage 1 is a straight shot.</b> Nothing is in the way, so there is one
+        <b>leg</b>: from the laser to the target.</li>
+      <li data-only="b"><b>From Stage 2, a wall is in the way, and you place the mirrors.</b> Choose a mirror
+        in the list, then a grid point. Dotted lines show the path the beam would take, and a
+        cross marks any spot where a wall cuts it. Move a mirror until every leg is clear. The beam
+        visits the mirrors in order: A, then B, then C.</li>
       <li><b>Fill in the slope formula for each leg.</b> Put the two points&rsquo; y-values on top and
         their x-values underneath:
         <span class="how-formula"><i>m</i> = (y<sub>2</sub> &minus; y<sub>1</sub>) / (x<sub>2</sub> &minus; x<sub>1</sub>)</span>
@@ -178,6 +195,8 @@
     </ol>
     <p class="hint"><b>Stars:</b> three for a hit on the first shot, two on the second, one after that.
       A hit with a mistake in the formula boxes is two stars at most. Your streak counts three-star hits in a row.</p>
+    <p class="hint" data-only="b"><b>Stages:</b> two hits on a stage open the next one, which needs one more
+      mirror. Moving a mirror clears only the two legs that touch it.</p>
   </dialog>
 
   <dialog class="dlg" id="settingsDlg" aria-labelledby="settingsH">
@@ -193,6 +212,8 @@
       <p class="hint tight" id="coordsNote">Turn this off to read each point from the grid yourself.</p>
       <label class="toggle"><input type="checkbox" id="setKeypad" aria-describedby="keypadNote"> <span>On-screen number pad</span></label>
       <p class="hint tight" id="keypadNote">For touch screens and classroom boards with no keyboard.</p>
+      <label class="toggle" data-only="b"><input type="checkbox" id="setUnlock" aria-describedby="unlockNote"> <span>Open every stage</span></label>
+      <p class="hint tight" id="unlockNote" data-only="b">Skip the two hits that normally open the next stage.</p>
     </div>
     <p class="hint">Every result is shown on screen too, so sound is never the only signal.</p>
   </dialog>

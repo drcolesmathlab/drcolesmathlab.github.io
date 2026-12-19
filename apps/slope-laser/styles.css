@@ -148,6 +148,14 @@ header.bar {
 .btn:disabled { opacity: .55; cursor: default; }
 .btn.ghost { background: transparent; }
 
+/* One page serves both versions; app.js sets data-mode on <html>. */
+html:not([data-mode="b"]) [data-only="b"],
+html[data-mode="b"] [data-only="a"] { display: none !important; }
+.mode-tag {
+  align-self: center; padding: 2px 9px; border-radius: 999px;
+  border: 1px solid var(--line-strong); color: var(--ink-soft);
+  font-size: 12px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase;
+}
 .levels { display: flex; border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; }
 .lvl {
   appearance: none; border: 0; background: var(--panel-2);
@@ -162,6 +170,10 @@ header.bar {
 .lvl[aria-pressed="true"] .lvl-n,
 .lvl[aria-pressed="true"] .lvl-d { color: var(--on-brand); }
 .lvl:focus-visible { outline-offset: -4px; outline-color: var(--ink); }
+/* Version B: a stage that has not been opened yet. Says "Locked" as well as dimming. */
+.lvl.shut { cursor: default; background: transparent; }
+.lvl.shut .lvl-n { color: var(--ink-faint); }
+.lvl.shut:hover { background: transparent; }
 
 /* ============================================================================
    LAYOUT  —  the grid beside the formula from 880px, stacked below that
@@ -237,6 +249,20 @@ header.bar {
 .hint b { color: var(--ink-soft); }
 .hint.tight { margin: -4px 0 8px 34px; }
 
+/* Version B: the mirrors the student places. One button each; the pressed one is the
+   mirror the next grid point will move. */
+.tray { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.tray-h { font-size: 13px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-faint); }
+.tray-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.tray .hint { flex-basis: 100%; }
+.mirror-btn { display: inline-flex; align-items: baseline; gap: 8px; }
+.mirror-n { font-weight: 900; }
+.mirror-at { font-family: var(--mono); font-weight: 700; font-size: .92em; color: var(--ink-soft); }
+.mirror-btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--on-brand); }
+.mirror-btn[aria-pressed="true"] .mirror-at { color: var(--on-brand); }
+/* Three mirrors: the list already says "Mirrors", so each button shows its letter. */
+.tray.many .mirror-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.chips[hidden] { display: none; }
 .chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; }
 .chip {
   appearance: none; width: 100%; min-height: 76px;
@@ -341,6 +367,8 @@ sub { font-size: .68em; font-style: normal; line-height: 0; }
 .box:focus { outline: none; border-color: var(--leg); box-shadow: 0 0 0 3px color-mix(in srgb, var(--leg) 35%, transparent), 0 0 18px -2px var(--leg); }
 .box.mark { border-style: dashed; border-color: var(--gold); background: #231d05; animation: wobble .4s ease-in-out; }
 .box[readonly] { border-color: #2f7d5b; background: #071a13; color: var(--ink-soft); }
+/* Version B: a leg a wall cuts takes no numbers yet. Plain, not the green of "locked in". */
+.card.cut .box[readonly] { border-color: var(--line-strong); border-style: dashed; background: transparent; }
 .undef { font-size: 14px; padding: 2px 8px; min-height: 32px; }
 @media (pointer: coarse) { .undef { min-height: 44px; } }
 .undef[aria-pressed="true"] { background: var(--leg); border-color: var(--leg); color: var(--on-brand); }
@@ -530,6 +558,10 @@ sub { font-size: .68em; font-style: normal; line-height: 0; }
      above the Fire button. */
   .formula { font-size: 22px; min-height: calc(3.8em + 8px); }
   .answer { flex-direction: row; gap: 7px; }
+  /* Version B: once the mirrors are down, the "how to move one" hint is spoken only.
+     It comes back on screen while a mirror is being placed or moved. */
+  .tray.idle .hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .mirror-btn { padding: 4px 11px; }
   .undef { font-size: 13px; padding: 2px 6px; }
   .board-wrap { width: min(100%, max(280px, calc(100vh - 132px))); }
 }

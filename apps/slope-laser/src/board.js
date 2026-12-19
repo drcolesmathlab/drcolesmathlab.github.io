@@ -8,6 +8,10 @@
  * World coordinates are the puzzle's own (x right, y up). The canvas shows the grid
  * plus EDGE units of margin on every side, which is where the axis numbers sit and
  * where a missed beam leaves the board.
+ *
+ * Version B adds three things, all of them idle in Version A: walls, dotted sight
+ * lines along the planned path (marked where a wall cuts one), and a cursor for
+ * putting a mirror down on a grid point.
  */
 (function (SL) {
   'use strict';
@@ -34,6 +38,7 @@
       shot: null, lit: [], ghost: null, review: -1, won: false, charge: 0,
       particles: [], rings: [], shake: 0, flash: 0, flashColor: '#ffffff',
       mirrors: {}, mirrorGlow: {}, labels: [],
+      sight: [], cursor: null, placing: false, onCell: null, onHover: null, hover: '',
       t: 0, last: 0, onPick: null
     };
 
@@ -53,6 +58,9 @@
         var a = unit(n[i - 1].x - n[i].x, n[i - 1].y - n[i].y);
         var b = unit(n[i + 1].x - n[i].x, n[i + 1].y - n[i].y);
         var nm = unit(a.x + b.x, a.y + b.y);
+        // A student can put a mirror in a straight line between its neighbours, where
+        // there is no turn to bisect. Stand it across the path.
+        if (Math.abs(a.x + b.x) < 1e-9 && Math.abs(a.y + b.y) < 1e-9) nm = { x: -a.y, y: a.x };
         S.mirrors[i] = { nx: nm.x, ny: -nm.y, tx: -nm.y, ty: -nm.x };   // screen space (y down)
       }
     }
@@ -75,6 +83,9 @@
         else { if (t < t0) return false; if (t < t1) t1 = t; }
       }
       return true;
+    }
+    function wallRect(w) {
+      return { x: sx(w.x0), y: sy(w.y1), w: (w.x1 - w.x0) * S.scale, h: (w.y1 - w.y0) * S.scale };
     }
     function rectsOverlap(a, b) {
       return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -124,6 +135,15 @@
             if (j === i) continue;
             var ox = sx(nodes[j].x), oy = sy(nodes[j].y), rr = Math.max(r, half) + 2;
             if (rectsOverlap(pad, { x: ox - rr, y: oy - rr, w: rr * 2, h: rr * 2 })) cost += 120;
+          }
+          var walls = S.puzzle.walls || [];
+          for (j = 0; j < walls.length; j++) {
+            var wr = wallRect(walls[j]);
+            if (rectsOverlap(pad, wr)) cost += 45;
+          }
+          for (j = 0; j < S.sight.length; j++) {         // keep off the cross that marks a cut leg
+            var cut = S.sight[j].hit;
+            if (cut && rectsOverlap(pad, { x: sx(cut.x) - 9, y: sy(cut.y) - 9, w: 18, h: 18 })) cost += 90;
           }
           // Prefer not to sit on the axis numbers (the strips under and left of the axes).
           var tick = clamp(S.scale * 0.4, 9, 15), ax0 = sx(0), ay0 = sy(0);
@@ -363,6 +383,14 @@
       }
       ctx.textAlign = 'right';
       ctx.fillText('0', x0 - fs * 0.45, y0 + fs * 0.95);
+    }
+
+    /* The x and y at the ends of the axes. Drawn after the walls, so a wall beside an
+       axis never hides its name. */
+    function drawAxisNames() {
+      var p = S.puzzle, ext = 0.48, a = clamp(S.scale * 0.2, 4, 8), fs = clamp(S.scale * 0.4, 9, 15);
+      var x0 = sx(0), y0 = sy(0), right = sx(p.max + ext), top = sy(p.max + ext);
+      ctx.textBaseline = 'middle';
       ctx.font = 'italic 800 ' + (fs + 2) + 'px ' + SANS;
       ctx.fillStyle = '#eef2ff';
       ctx.textAlign = 'center';
@@ -430,6 +458,91 @@
           }
         }
       }
+    }
+
+    /* Version B: a wall is a solid bar between two grid lines. Hatched as well as
+       coloured, so it reads as solid without relying on colour. */
+    function drawWalls() {
+      var walls = S.puzzle.walls;
+      if (!walls || !walls.length) return;
+      walls.forEach(function (w) {
+        var r = wallRect(w), rad = Math.min(r.w, r.h) / 2;
+        ctx.save();
+        ctx.shadowColor = 'rgba(5,6,16,.9)'; ctx.shadowBlur = 6;
+        var g = ctx.createLinearGradient(r.x, r.y, r.x + (w.dir === 'v' ? r.w : 0), r.y + (w.dir === 'v' ? 0 : r.h));
+        g.addColorStop(0, '#59629a'); g.addColorStop(1, '#343b6b');
+        ctx.fillStyle = g;
+        roundRect(r.x, r.y, r.w, r.h, rad); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.save();
+        ctx.clip();
+        ctx.strokeStyle = 'rgba(238,242,255,.34)'; ctx.lineWidth = 1.5;
+        var step = clamp(S.scale * 0.3, 6, 11), span = r.w + r.h;
+        for (var k = -span; k < span; k += step) line(r.x + k, r.y + r.h, r.x + k + r.h, r.y);
+        ctx.restore();
+        ctx.strokeStyle = '#dfe5ff'; ctx.lineWidth = 1.5;
+        roundRect(r.x, r.y, r.w, r.h, rad); ctx.stroke();
+        ctx.restore();
+      });
+    }
+
+    function cross(x, y, c, color, width) {
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round';
+      line(x - c, y - c, x + c, y + c); line(x - c, y + c, x + c, y - c);
+    }
+
+    /* Version B: the planned path, as fine dots from point to point. A leg that a wall
+       (or another point) cuts is drawn up to the cut and marked there with a cross. */
+    function drawSight() {
+      if (!S.sight.length || S.shot || S.won) return;
+      ctx.save();
+      ctx.lineCap = 'round';
+      S.sight.forEach(function (s) {
+        var ax = sx(s.ax), ay = sy(s.ay), bx = sx(s.bx), by = sy(s.by);
+        ctx.setLineDash([1.5, 6]);
+        if (!s.hit) {
+          ctx.strokeStyle = s.color; ctx.globalAlpha = s.preview ? 0.95 : 0.7; ctx.lineWidth = 2;
+          line(ax, ay, bx, by);
+          return;
+        }
+        var hx = sx(s.hit.x), hy = sy(s.hit.y);
+        ctx.strokeStyle = '#ffa733'; ctx.globalAlpha = 0.95; ctx.lineWidth = 2;
+        line(ax, ay, hx, hy);
+        ctx.strokeStyle = '#8f97ba'; ctx.globalAlpha = 0.45;
+        line(hx, hy, bx, by);
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+        cross(hx, hy, 6, '#050610', 6);
+        cross(hx, hy, 5, '#ffa733', 3);
+      });
+      ctx.restore();
+    }
+
+    /* Version B: where the mirror being placed would go. */
+    function drawCursor() {
+      var c = S.cursor;
+      if (!c || S.shot || S.won) return;
+      var x = sx(c.x), y = sy(c.y), r = mirrorHalf() * 0.8, fs = fontPx();
+      ctx.save();
+      ctx.strokeStyle = c.ok === false ? '#ffa733' : '#ffffff'; ctx.lineWidth = 2.5;
+      ctx.setLineDash([5, 5]); ctx.lineDashOffset = -S.t * 14;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.beginPath(); ctx.arc(x, y, 3.5, 0, TAU); ctx.fill();
+      if (S.showCoords) {
+        var text = '(' + P.fmtNum(c.x) + ', ' + P.fmtNum(c.y) + ')';
+        ctx.font = 'bold ' + fs + 'px ' + MONO;
+        var w = ctx.measureText(text).width + fs * 0.9, h = fs * 1.5;
+        var tx = clamp(x, w / 2 + 3, S.size - w / 2 - 3);
+        var ty = y - r - h / 2 - 6 < h / 2 + 3 ? y + r + h / 2 + 6 : y - r - h / 2 - 6;
+        ctx.fillStyle = 'rgba(5,6,16,.92)';
+        roundRect(tx - w / 2, ty - h / 2, w, h, 6); ctx.fill();
+        ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(text, tx, ty + 0.5);
+      }
+      ctx.restore();
     }
 
     /* Rise and run for one leg, as the right triangle under it. */
@@ -613,13 +726,17 @@
       ctx.save();
       if (S.shake > 0.3) ctx.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake);
       drawGrid();
+      drawWalls();
+      drawAxisNames();
       if (S.review >= 0) drawTriangle(S.review);
+      drawSight();
       drawBeams();
       drawHalos();
       var nodes = S.puzzle.nodes;
       drawTarget(nodes[nodes.length - 1]);
       for (var i = 1; i < nodes.length - 1; i++) drawMirror(nodes[i], i);
       drawLaser(nodes[0]);
+      drawCursor();
       drawLabels();
       drawEffects();
       ctx.restore();
@@ -635,8 +752,32 @@
 
     /* ── pointer: click a point to jump to its leg ───────────────────────── */
 
+    /* The grid point under the pointer, or null when it is off the grid. */
+    function cellAt(e) {
+      var box = canvas.getBoundingClientRect();
+      var x = Math.round((e.clientX - box.left) / S.scale + S.lo);
+      var y = Math.round(S.hi - (e.clientY - box.top) / S.scale);
+      var p = S.puzzle;
+      return x < p.min || x > p.max || y < p.min || y > p.max ? null : { x: x, y: y };
+    }
+    function hover(e) {
+      if (!S.puzzle || !S.placing || !S.onHover) return;
+      var c = e ? cellAt(e) : null, key = c ? c.x + ',' + c.y : '';
+      if (key === S.hover) return;
+      S.hover = key;
+      S.onHover(c);
+    }
+    canvas.addEventListener('pointermove', function (e) { if (e.pointerType !== 'touch') hover(e); });
+    canvas.addEventListener('pointerleave', function () { hover(null); });
+
     canvas.addEventListener('click', function (e) {
-      if (!S.puzzle || !S.onPick) return;
+      if (!S.puzzle) return;
+      if (S.placing) {                       // Version B: put the mirror on the grid point clicked
+        var c = cellAt(e);
+        if (c && S.onCell) S.onCell(c);
+        return;
+      }
+      if (!S.onPick) return;
       var box = canvas.getBoundingClientRect();
       var px = e.clientX - box.left, py = e.clientY - box.top, best = -1, bestD = Infinity;
       S.puzzle.nodes.forEach(function (n, i) {
@@ -656,6 +797,7 @@
         S.puzzle = p; S.lo = p.min - EDGE; S.hi = p.max + EDGE;
         S.shot = null; S.lit = []; S.ghost = null; S.review = -1; S.won = false; S.charge = 0;
         S.particles = []; S.rings = []; S.mirrorGlow = {}; S.aim = null; S.active = 0;
+        S.sight = []; S.cursor = null; S.hover = '';
         if (S.size) S.scale = S.size / (S.hi - S.lo);
         placeMirrors(); layout(); resize();
       },
@@ -668,6 +810,21 @@
       fire: fire,
       busy: function () { return !!S.shot; },
       onPick: function (fn) { S.onPick = fn; },
+      /* Version B. Sight lines: [{ ax, ay, bx, by, hit: {x, y} | null, color, preview }]. */
+      setSight: function (segs) {
+        var trying = segs && segs.length && segs[0].preview;
+        S.sight = segs || [];
+        if (!trying) layout();               // name tags keep clear of a marked cut
+      },
+      setCursor: function (c) { S.cursor = c; },
+      setPlacing: function (on) { S.placing = !!on; S.hover = ''; canvas.style.cursor = on ? 'crosshair' : ''; },
+      onCell: function (fn) { S.onCell = fn; },
+      onHover: function (fn) { S.onHover = fn; },
+      /* A small flash where a mirror was set down. */
+      pop: function (x, y) {
+        spark(sx(x), sy(y), 16, ['#ffffff', '#9fdcff'], S.size * 0.35, 0.4, 2);
+        ring(sx(x), sy(y), '#9fdcff', S.size * 0.3, 0.35, 2.5);
+      },
       legColor: function (i) { return LEG_COLORS[i % LEG_COLORS.length]; }
     };
   }

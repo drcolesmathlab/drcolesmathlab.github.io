@@ -6,7 +6,9 @@
  *   2. Formula checking: both orders of the two points, and each named mistake.
  *   3. Generation: thousands of puzzles per level, each validated from scratch.
  *   4. Firing: a correct slope always lands exactly; a wrong one never does.
- *   5. Contrast: every text and boundary pair in apps/slope-laser/styles.css
+ *   5. Version B: walls and sight lines, the fewest-mirrors search, beams that meet
+ *      a wall, and thousands of generated puzzles each validated from scratch.
+ *   6. Contrast: every text and boundary pair in apps/slope-laser/styles.css
  *      against WCAG 2.1 AA (4.5:1 text, 3:1 large text and control boundaries).
  *
  * Lives in tools/, which the site does not publish.
@@ -266,7 +268,97 @@ eq(P.aimVector({ dx: 0, dy: -5 }, P.parseSlope('2')), { x: -1, y: -2 }, 'vertica
 eq(P.aimVector({ dx: -4, dy: 2 }, P.parseSlope('1/2')), { x: -2, y: -1 }, 'leg to the left, slope 1/2: fires left');
 eq(P.aimVector({ dx: 4, dy: 0 }, P.parseSlope('undefined')), { x: 0, y: 1 }, 'horizontal leg, undefined: fires straight up');
 
-/* ── 5. contrast ─────────────────────────────────────────────────────────── */
+/* ── 5. Version B: walls, sight lines, placed mirrors ────────────────────── */
+
+
+// A wall and the lines that do and do not get past it.
+{
+  const w = P.wall('v', 5.5, 0, 5);      // between x = 5 and x = 6, y from 0 to 5
+  eq([w.x0, w.x1, w.y0, w.y1].map((v) => Math.round(v * 100) / 100), [5.34, 5.66, -0.3, 5.3], 'a wall is a thin bar that reaches a little past its end rows');
+  const pz = { walls: [w] };
+  const clear = (pts) => P.sight(pz, pts.map((p) => ({ x: p[0], y: p[1] }))).map((x) => x.clear);
+  eq(clear([[1, 2], [9, 3]]), [false], 'a wall across the straight shot blocks it');
+  eq(clear([[1, 2], [4, 8], [9, 3]]), [true, true], 'over the top of the wall is clear');
+  eq(clear([[1, 2], [7, 1], [9, 3]]), [false, true], 'a mirror behind the wall: the first leg is cut, the second is not');
+  eq(clear([[5, 5], [6, 5]]), [false], 'along the last row the wall names: blocked');
+  eq(clear([[5, 6], [6, 6]]), [true], 'one row past the wall: clear');
+  eq(clear([[0, 0], [5, 0], [5, 9]]), [true, true], 'up to the wall and along it without crossing');
+  const hit = P.sight(pz, [{ x: 1, y: 2 }, { x: 9, y: 3 }])[0];
+  ok(hit.by === 'wall' && Math.abs(hit.hit.x - 5.34) < 1e-6, 'the cut is marked on the near face of the wall');
+  const through = P.sight({ walls: [] }, [{ x: 0, y: 0 }, { x: 4, y: 4 }, { x: 2, y: 2 }, { x: 9, y: 0 }]);
+  ok(!through[0].clear && through[0].by === 'node' && through[0].node === 2, 'a leg that passes through another point of the path is blocked by it');
+}
+
+// Fewest mirrors, worked out by search.
+{
+  const L = P.stage(2), w = [P.wall('v', 5.5, 0, 5)];
+  eq(P.reach(L, [], { x: 1, y: 2 }, { x: 9, y: 3 }, 3, false).legs, 1, 'no wall: one leg');
+  eq(P.reach(L, w, { x: 1, y: 2 }, { x: 9, y: 3 }, 1, false).legs, Infinity, 'one wall: no straight shot');
+  eq(P.reach(L, w, { x: 1, y: 2 }, { x: 9, y: 3 }, 3, false).legs, 2, 'one wall: one mirror does it');
+  const full = [P.wall('v', 5.5, 0, 10)];
+  eq(P.reach(L, full, { x: 1, y: 2 }, { x: 9, y: 3 }, 4, false).legs, Infinity, 'a wall right across the grid cannot be passed');
+}
+
+// A beam that meets a wall stops there.
+{
+  const pz = P.fallbackB(P.stage(2));    // laser (1, 2), target (9, 3), wall between x = 5 and 6 from y = 0 to 5
+  P.setMirrors(pz, [{ x: 4, y: 8 }]);
+  ok(pz.ready && pz.nodes.length === 3 && pz.legs.length === 2 && pz.nodes[1].name === 'Mirror A', 'setMirrors rebuilds the path');
+  let steps = P.shotPlan(pz, [{ slope: '2' }, { slope: '-1' }], 0.7);
+  eq(steps.map((x) => x.outcome), ['hit', 'hit'], 'the right slopes get round the wall');
+  steps = P.shotPlan(pz, [{ slope: '2' }, { slope: '-3' }], 0.7);
+  eq(steps.map((x) => x.outcome), ['hit', 'wall'], 'a wrong slope that meets the wall');
+  ok(Math.abs(steps[1].end.x - 5.34) < 1e-6 && Math.abs(steps[1].end.y - 3.98) < 1e-6, 'the beam ends on the face of the wall');
+  steps = P.shotPlan(pz, [{ slope: '2' }, { slope: '1' }], 0.7);
+  eq(steps.map((x) => x.outcome), ['hit', 'miss'], 'a wrong slope that misses the wall leaves the board as before');
+  P.setMirrors(pz, [{ x: 7, y: 1 }]);
+  steps = P.shotPlan(pz, [{ slope: '-1/6' }, { slope: '1' }], 0.7);
+  ok(steps.length === 1 && steps[0].outcome === 'wall' && steps[0].aimed, 'the right slope along a cut leg still stops at the wall');
+}
+
+// Generation: every puzzle validated from scratch, its kept answer fired, and a few
+// rules checked by brute force.
+P.STAGES.forEach((L) => {
+  const ROUNDS = L.mirrors < 2 ? 1500 : 400;
+  const rng = rngFrom(900 + L.id);
+  let bad = 0, fallback = 0, walls = 0, special = 0;
+  const F = P.fallbackB(L);
+  for (let r = 0; r < ROUNDS; r++) {
+    const pz = P.generateB(L.id, rng);
+    const why = P.validateB(pz);
+    if (why) { bad++; if (bad <= 3) console.error(`  ✗ stage ${L.id}: ${why}`); continue; }
+    if (L.mirrors && JSON.stringify([pz.laser, pz.target, pz.walls]) === JSON.stringify([F.laser, F.target, F.walls])) fallback++;
+    walls += pz.walls.length;
+    // Before any mirror is placed, the straight shot is cut (or is the whole puzzle).
+    const first = P.sight(pz, pz.nodes);
+    if (first.length !== 1 || first[0].clear !== (L.mirrors === 0)) { bad++; continue; }
+    // The kept answer, with the true slopes, hits.
+    P.setMirrors(pz, pz.solution);
+    const entries = pz.legs.map((l) => ({ slope: l.dx === 0 ? 'undefined' : l.dy + '/' + l.dx }));
+    const steps = P.shotPlan(pz, entries, 0.7);
+    if (steps.length !== pz.legs.length || steps.some((x) => x.outcome !== 'hit')) { bad++; if (bad <= 3) console.error(`  ✗ stage ${L.id}: the kept answer did not hit`); }
+    if (pz.legs.some((l) => l.dx === 0 || l.dy === 0)) special++;
+    // Stage 2 by brute force: no single mirror gives two legs with no slope work.
+    if (L.mirrors === 1) {
+      for (const c of [{ x: pz.laser.x, y: pz.target.y }, { x: pz.target.x, y: pz.laser.y }]) {
+        if (P.sight(pz, [pz.laser, c, pz.target]).every((x) => x.clear)) { bad++; if (bad <= 3) console.error(`  ✗ stage 2: a square corner works`); }
+      }
+    }
+  }
+  ok(bad === 0, `stage ${L.id}: ${bad} bad puzzles in ${ROUNDS}`);
+  ok(fallback <= ROUNDS * 0.01, `stage ${L.id}: fell back to the fixed puzzle ${fallback} times`);
+  if (L.mirrors === 0) ok(special > ROUNDS * 0.22 && special < ROUNDS * 0.42, `stage 1: flat or vertical shots in ${special} of ${ROUNDS} (want about 32%)`);
+  console.log(`  stage ${L.id}: ${ROUNDS} puzzles, ${(walls / ROUNDS).toFixed(2)} walls on average, fallback ${fallback}`);
+  eq(P.validateB(F), '', `stand-by puzzle for stage ${L.id}`);
+});
+{
+  const rng = rngFrom(11);
+  let special = 0;
+  for (let r = 0; r < 300; r++) { const pz = P.generateB(1, rng, { special: 'none' }); if (pz.legs[0].dx === 0 || pz.legs[0].dy === 0) special++; }
+  ok(special === 0, 'Version B: the first straight shot is never flat or vertical');
+}
+
+/* ── 6. contrast ─────────────────────────────────────────────────────────── */
 
 function lum(hex) {
   const n = parseInt(hex.slice(1), 16);
@@ -301,7 +393,8 @@ const literal = [
   ['#ff9500', '#0c0b1d', 4.5, 'leg 4 orange on a panel'], ['#ff9500', '#141328', 4.5, 'leg 4 orange on a raised panel'],
   ['#04202b', '#c77dff', 4.5, 'undefined pressed, violet'], ['#04202b', '#ff9500', 4.5, 'undefined pressed, orange'],
   ['#04202b', '#ffcc00', 4.5, 'undefined pressed, gold'],
-  ['#7077a6', '#060714', 3, 'box border in the well']
+  ['#7077a6', '#060714', 3, 'box border in the well'],
+  ['#04202b', '#ffffff', 4.5, 'Version B: the mirror being placed'], ['#a2aacb', '#050610', 4.5, 'Version B: a locked stage']
 ];
 pairs.forEach(([fg, bg, min]) => {
   ok(tok[fg] && tok[bg], `token ${fg} or ${bg} missing from styles.css`);

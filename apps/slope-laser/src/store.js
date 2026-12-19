@@ -4,7 +4,8 @@
  * Two localStorage keys, namespaced because every Math Lab app shares one storage
  * area (same-origin iframes):
  *   mathlab.slope-laser.progress   the level last played and each level's scores
- *   mathlab.slope-laser.settings   sound, motion, coordinates, keypad
+ *   mathlab.slope-laser.progress-b the same for Version B's stages
+ *   mathlab.slope-laser.settings   sound, motion, coordinates, keypad, open stages
  *
  * Storage can be missing or blocked (private windows, some school policies), so every
  * read and write is guarded and the game simply forgets when it has to.
@@ -29,8 +30,11 @@
 
   function blankLevel() { return { hits: 0, stars: 0, streak: 0, best: 0 }; }
 
-  function loadProgress(levelIds) {
-    var saved = read(KEY_PROGRESS) || {};
+  /* `suffix` is '' for Version A and 'b' for Version B, which keeps its own scores. */
+  function keyFor(suffix) { return suffix ? KEY_PROGRESS + '-' + suffix : KEY_PROGRESS; }
+
+  function loadProgress(levelIds, suffix) {
+    var saved = read(keyFor(suffix)) || {};
     var out = { level: levelIds.indexOf(saved.level) >= 0 ? saved.level : levelIds[0], levels: {} };
     levelIds.forEach(function (id) {
       var s = (saved.levels && saved.levels[id]) || {};
@@ -46,13 +50,14 @@
       sound: s.sound !== false,
       coords: s.coords !== false,
       motion: typeof s.motion === 'boolean' ? s.motion : null,
-      keypad: typeof s.keypad === 'boolean' ? s.keypad : null
+      keypad: typeof s.keypad === 'boolean' ? s.keypad : null,
+      unlock: s.unlock === true            // Version B: every stage open from the start
     };
   }
 
   SL.Store = {
     loadProgress: loadProgress,
-    saveProgress: function (p) { return write(KEY_PROGRESS, p); },
+    saveProgress: function (p, suffix) { return write(keyFor(suffix), p); },
     loadSettings: loadSettings,
     saveSettings: function (s) { return write(KEY_SETTINGS, s); },
     blankLevel: blankLevel

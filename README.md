@@ -447,3 +447,19 @@ Then, manually:
   the game shows one back. No standards code is cited on
   its page until Dr. Cole confirms one. Its OG card was rendered the same way as Scientific
   Notation Explorer's: Playwright's Chromium with the repo's Nunito injected.
+- **Slope Laser has a Version B in the same files** (added 2026-12-19, not linked from the
+  site yet): `apps/slope-laser/index.html?mode=b`. Version A is the game as it was and is
+  the default. Version B is a run of four stages: a straight shot with no mirror, then a
+  wall in the way and one mirror that the student places on a grid point, then two
+  mirrors, then three; two hits on a stage open the next. It is a mode, not a copy:
+  `app.js` reads the mode once and sets `data-mode` on `<html>`, markup for one version is
+  marked `data-only="a"` or `data-only="b"`, and everything about formulas, slopes, firing
+  and feedback is the same code, so a fix lands in both. What Version B adds is marked
+  "Version B" in each file: walls, sight lines, the fewest-mirrors search and the stage
+  generator in `src/puzzle.js`; walls, dotted sight lines and the placing cursor in
+  `src/board.js`; the mirror list, placing, moving and stage unlocks in `src/app.js`. Its
+  scores are kept apart in `mathlab.slope-laser.progress-b`. Its puzzles promise three
+  things, which the test checks on every generated puzzle: it cannot be done with fewer
+  mirrors than the stage says, it cannot be done with flat and straight-up legs alone, and
+  at least one answer exists (two-mirror and three-mirror puzzles have at least a dozen).
+  The intent is for the two to become one game later, with Version B as a challenge mode.

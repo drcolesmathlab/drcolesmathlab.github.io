@@ -618,7 +618,9 @@ module.exports = {
       // 645px frame (a 768px Chromebook screen) never hides it.
       frame: { height: 'clamp(640px, 84vh, 960px)' },
 
-      storageKeys: ['mathlab.slope-laser.progress', 'mathlab.slope-laser.settings'],
+      // progress-b belongs to Version B (apps/slope-laser/index.html?mode=b), which is in the
+      // repo but not linked from the site yet.
+      storageKeys: ['mathlab.slope-laser.progress', 'mathlab.slope-laser.progress-b', 'mathlab.slope-laser.settings'],
       thirdParty: [],
 
       // Tested 2026-12-18 in headless Chromium: axe (WCAG 2.1 A/AA + best practice) on the

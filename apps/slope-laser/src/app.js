@@ -5,6 +5,12 @@
  * the slopes as typed. If a leg misses, that leg opens with what went wrong and every
  * entry is kept, so the student fixes one thing and fires again. Nothing is ever lost
  * by being wrong; a miss only costs a star.
+ *
+ * The same file runs both versions of the game. Version A (the default) is the
+ * original: the mirrors are already on the grid. Version B (index.html?mode=b, or
+ * <html data-mode="b">) is a run of stages: a straight shot first, then walls, with
+ * the student deciding where each mirror goes. Everything about formulas, slopes,
+ * firing and feedback is shared; what Version B adds is marked "Version B" below.
  */
 (function (SL) {
   'use strict';
@@ -12,14 +18,22 @@
   var P = SL.Puzzle, Store = SL.Store, Sound = SL.Sound;
   function $(id) { return document.getElementById(id); }
 
-  var LEVEL_IDS = P.LEVELS.map(function (l) { return l.id; });
+  var MODE = document.documentElement.getAttribute('data-mode') ||
+    (/[?&]mode=b(&|$)/.test(window.location.search) ? 'b' : 'a');
+  var B = MODE === 'b';
+  document.documentElement.setAttribute('data-mode', MODE);
+
+  var LEVELS = B ? P.STAGES : P.LEVELS;
+  var LEVEL_IDS = LEVELS.map(function (l) { return l.id; });
+  function levelInfo(id) { return B ? P.stage(id) : P.level(id); }
   var FIELDS = ['y2', 'y1', 'x2', 'x1', 'slope'];
   // slope is the slope box (the top of the fraction once / is typed); slopeD is the
   // box that opens under it. Both feed the one entry, "n" or "n/d".
   var inputs = { y2: $('inY2'), y1: $('inY1'), x2: $('inX2'), x1: $('inX1'), slope: $('inSlope'), slopeD: $('inSlopeD') };
 
   var board = SL.Board.create($('board'));
-  var progress = Store.loadProgress(LEVEL_IDS);
+  var progress = Store.loadProgress(LEVEL_IDS, B ? 'b' : '');
+  function saveProgress() { Store.saveProgress(progress, B ? 'b' : ''); }
   var settings = Store.loadSettings();
   var motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   var coarseQuery = window.matchMedia ? window.matchMedia('(pointer: coarse)') : null;
@@ -30,7 +44,12 @@
     legs: [],             // per leg: { state, misses, marks, msg, work }
     active: 0, shots: 0,
     phase: 'aim',         // 'aim' | 'firing' | 'won'
-    lastField: 'y2', wonAt: 0, bannerTimer: 0, starTimers: []
+    lastField: 'y2', wonAt: 0, bannerTimer: 0, starTimers: [],
+    // Version B
+    placing: -1,          // which mirror (0 = A) is being put down or moved, or -1
+    cursor: null,         // the grid point it would go on, while one is being tried
+    sight: [],            // per leg: can the beam get along it? (puzzle.js sight)
+    goNext: 0             // the stage a hit has just opened, for the Next button
   };
 
   function reduced() { return settings.motion === null ? !!(motionQuery && motionQuery.matches) : settings.motion; }
@@ -209,6 +228,13 @@
     var parts = p.nodes.map(function (n) {
       return n.name + ' at ' + sayNum(n.x) + ', ' + sayNum(n.y);
     });
+    (p.walls || []).forEach(function (w) {
+      parts.push(w.dir === 'v'
+        ? 'A wall between x = ' + sayNum(w.at - 0.5) + ' and x = ' + sayNum(w.at + 0.5) + ', from y = ' + sayNum(w.from) + ' to y = ' + sayNum(w.to)
+        : 'A wall between y = ' + sayNum(w.at - 0.5) + ' and y = ' + sayNum(w.at + 0.5) + ', from x = ' + sayNum(w.from) + ' to x = ' + sayNum(w.to));
+    });
+    if (B && !p.ready) parts.push('Mirrors still to place: ' + (p.need - (p.nodes.length - 2)));
+    st.sight.forEach(function (w, i) { if (!w.clear) parts.push('Leg ' + (i + 1) + ' is blocked by ' + blockerName(i)); });
     $('board').setAttribute('aria-label',
       'Coordinate grid from ' + sayNum(p.min) + ' to ' + sayNum(p.max) + ' on both axes. ' +
       parts.join('. ') + '.' + (extra ? ' ' + extra : ''));
@@ -217,8 +243,14 @@
   /* ── state helpers ───────────────────────────────────────────────────── */
 
   function diag(i) { return P.diagnose(st.puzzle, i, st.entries[i]); }
-  function complete(i) { return diag(i).complete; }
-  function locked(i) { return st.phase !== 'aim' || st.legs[i].state === 'hit'; }
+  /* Version B: a wall (or another point) stands on leg i, so no slope can get the beam along it. */
+  function blocked(i) { return B && !!st.sight[i] && !st.sight[i].clear; }
+  function blockerName(i) {
+    var w = st.sight[i];
+    return w.by === 'wall' ? 'a wall' : st.puzzle.nodes[w.node].name;
+  }
+  function complete(i) { return diag(i).complete && !blocked(i); }
+  function locked(i) { return st.phase !== 'aim' || st.legs[i].state === 'hit' || blocked(i); }
   function firstIncomplete(from) {
     var n = st.puzzle.legs.length;
     for (var k = 0; k < n; k++) {
@@ -264,7 +296,13 @@
     $('hudBest').textContent = lv.best;
     $('hudShots').textContent = st.shots;
     Array.prototype.forEach.call($('levelBtns').querySelectorAll('.lvl'), function (b) {
-      b.setAttribute('aria-pressed', String(Number(b.getAttribute('data-level')) === st.level));
+      var id = Number(b.getAttribute('data-level'));
+      b.setAttribute('aria-pressed', String(id === st.level));
+      if (!B) return;
+      var open = unlocked(id);               // Version B: a stage opens after two hits on the one before
+      b.classList.toggle('shut', !open);
+      b.setAttribute('aria-disabled', String(!open));
+      b.querySelector('.lvl-d').textContent = open ? levelInfo(id).detail : 'Locked';
     });
   }
 
@@ -272,10 +310,15 @@
      drawn stacked if it is a fraction. */
   function chipState(i) {
     var leg = st.legs[i], d = diag(i), t = typedSlope(st.entries[i].slope);
-    if (leg.state === 'hit' && t) return { cls: 'hit', text: '\u2713 m =', slope: t, say: 'hit, slope ' + t.say };
+    if (blocked(i)) {
+      var what = st.sight[i].by === 'wall' ? 'wall in the way' : 'blocked';
+      return { cls: 'miss', text: '\u2717 ' + what, say: 'blocked by ' + blockerName(i) };
+    }
+    var eq = t && t.say === 'undefined' ? '' : 'm =';     // "m = undefined" does not fit a narrow tab
+    if (leg.state === 'hit' && t) return { cls: 'hit', text: ('\u2713 ' + eq).trim(), slope: t, say: 'hit, slope ' + t.say };
     if (leg.state === 'slip') return { cls: 'slip', text: '\u2713 check formula', say: 'hit, but check the formula' };
     if (leg.state === 'miss') return { cls: 'miss', text: '\u2717 missed', say: 'missed' };
-    if (d.complete && t) return { cls: 'armed', text: 'm =', slope: t, say: 'ready, slope ' + t.say };
+    if (d.complete && t) return { cls: 'armed', text: eq, slope: t, say: 'ready, slope ' + t.say };
     return { cls: 'todo', text: 'to do', say: 'to do' };
   }
 
@@ -313,10 +356,20 @@
 
   function renderMessage() {
     var leg = st.legs[st.active], box = $('legMsg');
-    var show = !!leg.msg && st.phase !== 'won';
+    var cut = blocked(st.active) && st.phase !== 'won';
+    var show = cut || (!!leg.msg && st.phase !== 'won');
     box.hidden = !show;
     $('slopeHelp').hidden = show || keypadOn();   // a message, or the pad's own keys, take the hint's place
     if (!show) return;
+    if (cut) {                               // Version B: nothing to work out until the leg is clear
+      var e = ends(st.active), movable = [e.from, e.to].filter(function (n) { return n.kind === 'mirror'; });
+      box.className = 'leg-msg miss';
+      $('legMsgHead').textContent = 'Leg ' + (st.active + 1) + ' runs into ' + blockerName(st.active) + '.';
+      $('legMsgBody').textContent = 'Move ' + movable.map(function (n) { return n.name; }).join(' or ') +
+        ' until the dotted line is clear. Choose the mirror in the list above, then a new grid point.';
+      $('workBtn').hidden = true; $('workOut').hidden = true;
+      return;
+    }
     box.className = 'leg-msg ' + leg.msg.tone;
     $('legMsgHead').textContent = leg.msg.head;
     var body = $('legMsgBody');
@@ -338,6 +391,7 @@
     var card = $('legCard');
     card.style.setProperty('--leg', board.legColor(i));
     card.classList.toggle('locked', leg.state === 'hit');
+    card.classList.toggle('cut', blocked(i));
     $('legTitle').textContent = 'Leg ' + (i + 1) + ': ' + e.from.name + ' to ' + e.to.name;
     $('pt1Name').textContent = e.from.name;
     $('pt2Name').textContent = e.to.name;
@@ -398,20 +452,23 @@
     var hint;
     if (firing) hint = 'The beam is on its way.';
     else if (all) hint = st.shots ? 'All ' + n + ' slopes ready. Fire again.' : 'All ' + n + ' slopes ready. Fire when you are.';
+    else if (blocked(firstIncomplete(0))) hint = 'Leg ' + (firstIncomplete(0) + 1) + ' runs into ' + blockerName(firstIncomplete(0)) + '. Move a mirror first.';
     else hint = ready + ' of ' + n + ' slopes ready. Leg ' + (firstIncomplete(0) + 1) + ' still needs its formula.';
     $('fireHint').textContent = hint;
   }
 
   function renderPanels() {
     var won = st.phase === 'won';
-    $('legCard').hidden = won;
-    $('fireRow').hidden = won;
+    var planning = B && !st.puzzle.ready;    // Version B: mirrors first, formulas after
+    $('legChips').hidden = planning;
+    $('legCard').hidden = won || planning;
+    $('fireRow').hidden = won || planning;
     $('result').hidden = !won;
-    $('keypad').hidden = won || !keypadOn();
+    $('keypad').hidden = won || planning || !keypadOn();
   }
 
   function renderAll() {
-    renderHud(); renderChips(); renderCard(); renderFire(); renderPanels();
+    renderHud(); renderTray(); renderChips(); renderCard(); renderFire(); renderPanels();
   }
 
   /* ── the banner over the grid ────────────────────────────────────────── */
@@ -656,13 +713,19 @@
     void btn.offsetWidth;                    // restart the animation
     if (!reduced()) btn.classList.add('shake');
     selectLeg(missing, false);
+    if (blocked(missing)) {                  // Version B: the path itself has to change first
+      ensureVisible($('legCard'));
+      announce('Not ready to fire. Leg ' + (missing + 1) + ' runs into ' + blockerName(missing) + '. Move a mirror until the path is clear.');
+      return;
+    }
     focusField(firstEmptyField(missing) || 'slope', true);
     ensureVisible($('legCard'));
     announce('Not ready to fire. Leg ' + (missing + 1) + ' still needs its formula and slope.');
   }
 
   function fire() {
-    if (st.phase !== 'aim') return;
+    if (st.phase !== 'aim' || (B && !st.puzzle.ready)) return;
+    if (st.placing >= 0) stopPlacing();
     var missing = firstIncomplete(0);
     if (missing >= 0) { nudgeFire(missing); return; }
 
@@ -670,7 +733,7 @@
     st.shots++;
     var steps = P.shotPlan(st.puzzle, st.entries, board.EDGE);
     hideBanner();
-    renderHud(); renderCard(); renderFire();
+    renderHud(); renderTray(); renderCard(); renderFire();
     ensureVisible($('boardWrap'));
 
     board.fire(steps, {
@@ -715,10 +778,16 @@
       var head;
       if (step.outcome === 'blocked') {
         head = 'Leg ' + (i + 1) + ' ran into ' + st.puzzle.nodes[step.blocker].name + ' instead of ' + e.to.name + '.';
+      } else if (step.outcome === 'wall') {
+        head = (step.near ? 'So close! ' : '') + 'Leg ' + (i + 1) + ' hit a wall before it reached ' + e.to.name + '.';
       } else {
         head = (step.near ? 'So close! ' : '') + 'Leg ' + (i + 1) + (step.near ? ' just missed ' : ' missed ') + e.to.name + '.';
       }
       leg.msg = { tone: 'miss', head: head, body: aimNote(i, d.slope) + ' ' + fixNote(d), near: !!step.near, short: aimNote(i, d.slope) };
+      if (step.aimed) {                      // the slope was right; the way was not clear
+        leg.marks = {};
+        leg.msg.body = 'Your slope is right, but the way is not clear. Move a mirror.';
+      }
     });
 
     if (won) win(slips); else miss(last);
@@ -728,7 +797,7 @@
   function miss(step) {
     var i = step.leg, leg = st.legs[i], lv = level();
     st.phase = 'aim';
-    if (st.shots === 1 && lv.streak) { lv.streak = 0; Store.saveProgress(progress); }
+    if (st.shots === 1 && lv.streak) { lv.streak = 0; saveProgress(); }
     showBanner('miss', leg.msg.near ? 'So close!' : 'Missed', 'Leg ' + (i + 1) + ': fix it and fire again');
     selectLeg(i, false);
     renderAll();
@@ -749,7 +818,15 @@
     lv.stars += stars;
     if (stars === 3) { lv.streak++; if (lv.streak > lv.best) lv.best = lv.streak; }
     else lv.streak = 0;
-    Store.saveProgress(progress);
+    saveProgress();
+
+    // Version B: the second hit on a stage opens the next one, and offers to go there.
+    var nextId = LEVEL_IDS[LEVEL_IDS.indexOf(st.level) + 1];
+    st.goNext = B && nextId && lv.hits === P.UNLOCK_HITS ? nextId : 0;
+    var opened = st.goNext && !settings.unlock ? levelInfo(nextId).label + ' is open.' : '';
+    var toGo = B && nextId && !settings.unlock && lv.hits < P.UNLOCK_HITS
+      ? 'One more hit opens ' + levelInfo(nextId).label + '.' : '';
+    $('nextBtn').querySelector('.fire-label').textContent = st.goNext ? 'On to ' + levelInfo(nextId).label : 'Next puzzle';
 
     var note;
     if (stars === 3) note = 'First shot, and every formula was set up correctly.';
@@ -768,6 +845,7 @@
       span.textContent = s < stars ? '\u2605' : '\u2606';
       starEl.appendChild(span);
     }
+    if (opened || toGo) note += ' ' + (opened || toGo);
     $('resultNote').textContent = note;
 
     var host = $('resultList');
@@ -791,7 +869,8 @@
       host.appendChild(li);
     }
 
-    showBanner('win', 'Target hit!', '', stars);
+    refreshSight();
+    showBanner('win', 'Target hit!', opened ? levelInfo(nextId).label + ' unlocked!' : '', stars);
     selectLeg(0, false);                     // the result opens on leg 1's rise and run
     renderAll();
     describeBoard('The beam hit the target.');
@@ -806,23 +885,255 @@
     var seen = 0;
     LEVEL_IDS.forEach(function (id) { seen += progress.levels[id].hits; });
     // The very first puzzle a student meets has no zero or undefined slope in it.
-    st.puzzle = P.generate(st.level, Math.random, seen === 0 && st.level === 1 ? { special: 'none' } : null);
-    st.entries = st.puzzle.legs.map(function () { return { y2: '', y1: '', x2: '', x1: '', slope: '' }; });
-    st.legs = st.puzzle.legs.map(function () { return { state: 'open', misses: 0, marks: {}, msg: null, work: false }; });
+    var gentle = seen === 0 && st.level === 1 ? { special: 'none' } : null;
+    st.puzzle = B ? P.generateB(st.level, Math.random, gentle) : P.generate(st.level, Math.random, gentle);
+    resetLegs();
     st.active = 0; st.shots = 0; st.phase = 'aim'; st.lastField = 'y2';
+    st.placing = -1; st.cursor = null; st.goNext = 0;
     hideBanner();
     board.setPuzzle(st.puzzle);
     board.setShowCoords(settings.coords);
+    board.setPlacing(false);
+    if (B && !st.puzzle.ready) { st.placing = 0; board.setPlacing(true); }   // straight to placing Mirror A
+    refreshSight();
 
-    var mirrors = st.puzzle.nodes.filter(function (n) { return n.kind === 'mirror'; }).map(function (n) { return n.name; });
-    $('mission').textContent = 'Bounce the beam off ' + list(mirrors) + ', then hit the Target.';
+    setMission();
     renderAll();
     describeBoard('');
     if (focus) {
       announce('New puzzle. ' + $('mission').textContent);
-      focusField('y2');
+      if (B && !st.puzzle.ready) $('trayList').children[0].focus({ preventScroll: true });
+      else focusField('y2');
     }
   }
+
+  function blankEntry() { return { y2: '', y1: '', x2: '', x1: '', slope: '' }; }
+  function blankLeg() { return { state: 'open', misses: 0, marks: {}, msg: null, work: false }; }
+  function resetLegs() {
+    st.entries = st.puzzle.legs.map(blankEntry);
+    st.legs = st.puzzle.legs.map(blankLeg);
+  }
+
+  function setMission() {
+    var p = st.puzzle, text;
+    if (B && !p.need) text = 'No mirrors needed. Aim the laser straight at the Target.';
+    else if (B && !p.ready) {
+      text = (p.walls.length === 1 ? 'A wall blocks' : 'Walls block') + ' the straight shot. Place ' +
+        (p.need === 1 ? 'a mirror' : p.need + ' mirrors') + ' so the beam can bounce its way to the Target.';
+    } else {
+      var mirrors = p.nodes.filter(function (n) { return n.kind === 'mirror'; }).map(function (n) { return n.name; });
+      text = 'Bounce the beam off ' + list(mirrors) + ', then hit the Target.';
+    }
+    $('mission').textContent = text;
+  }
+
+  /* ── Version B: stages, and mirrors the student places ───────────────── */
+
+  function unlocked(id) {
+    var k = LEVEL_IDS.indexOf(id);
+    return !B || k <= 0 || settings.unlock || progress.levels[LEVEL_IDS[k - 1]].hits >= P.UNLOCK_HITS;
+  }
+
+  function buildStages() {
+    var host = $('levelBtns');
+    host.setAttribute('aria-label', 'Stage');
+    host.textContent = '';
+    LEVELS.forEach(function (L) {
+      var b = el('button', 'lvl');
+      b.type = 'button';
+      b.setAttribute('data-level', L.id);
+      b.appendChild(el('span', 'lvl-n', L.label));
+      b.appendChild(el('span', 'lvl-d', L.detail));
+      host.appendChild(b);
+    });
+    document.title = 'Slope Laser, Version B \u2014 Dr. Cole\u2019s Math Lab';
+  }
+
+  function letter(k) { return String.fromCharCode(65 + k); }
+  function same(a, b) { return a.x === b.x && a.y === b.y; }
+  function mirrorsNow() {
+    return st.puzzle.nodes.slice(1, -1).map(function (n) { return { x: n.x, y: n.y }; });
+  }
+  /* The path as it would be with mirror k on grid point c. */
+  function pathWith(k, c) {
+    var m = mirrorsNow();
+    if (k < m.length) m[k] = c; else m.push(c);
+    return [st.puzzle.laser].concat(m, [st.puzzle.target]);
+  }
+  /* A mirror cannot share a point with the laser, the target or another mirror. */
+  function cellFree(c, k) {
+    if (same(c, st.puzzle.laser) || same(c, st.puzzle.target)) return false;
+    return !mirrorsNow().some(function (m, j) { return j !== k && same(m, c); });
+  }
+
+  /* Work out which legs are clear, and hand the board its dotted sight lines: the
+     real path, or the path as it would be while a mirror is being tried somewhere. */
+  function refreshSight() {
+    if (!B) return;
+    var p = st.puzzle, pts = p.nodes, k = st.placing, trying = false;
+    st.sight = P.sight(p, p.nodes);
+    var s = st.sight;
+    if (k >= 0 && st.cursor && cellFree(st.cursor, k)) { pts = pathWith(k, st.cursor); s = P.sight(p, pts); trying = true; }
+    board.setSight(p.need && st.phase !== 'won' ? s.map(function (w, i) {
+      return {
+        ax: pts[i].x, ay: pts[i].y, bx: pts[i + 1].x, by: pts[i + 1].y,
+        hit: w.clear ? null : w.hit, color: board.legColor(i), preview: trying
+      };
+    }) : []);
+    board.setCursor(k >= 0 && st.cursor ? { x: st.cursor.x, y: st.cursor.y, ok: cellFree(st.cursor, k) } : null);
+  }
+
+  function renderTray() {
+    var tray = $('tray');
+    var show = B && st.puzzle.need > 0 && st.phase !== 'won';
+    tray.hidden = !show;
+    if (!show) return;
+    var host = $('trayList'), need = st.puzzle.need, m = mirrorsNow(), i;
+    tray.classList.toggle('many', need > 2);
+    tray.classList.toggle('idle', st.placing < 0);
+    if (host.children.length !== need) {
+      host.textContent = '';
+      for (i = 0; i < need; i++) {
+        var b = el('button', 'btn mirror-btn');
+        b.type = 'button';
+        b.setAttribute('data-mirror', i);
+        b.setAttribute('aria-describedby', 'trayHint');
+        var name = el('span', 'mirror-n');
+        name.appendChild(el('span', 'mirror-word', 'Mirror '));
+        name.appendChild(document.createTextNode(letter(i)));
+        b.appendChild(name);
+        b.appendChild(document.createTextNode(' '));      // so it is read "Mirror A, place it", not run together
+        b.appendChild(el('span', 'mirror-at'));
+        host.appendChild(b);
+      }
+    }
+    for (i = 0; i < need; i++) {
+      var btn = host.children[i], placed = i < m.length, on = st.placing === i;
+      btn.setAttribute('aria-pressed', String(on));
+      btn.disabled = i > m.length || st.phase !== 'aim';
+      btn.children[1].textContent = placed ? (settings.coords ? coordText(m[i]) : 'placed') : on ? 'place it' : 'not placed';
+    }
+    var hint;
+    if (st.placing >= 0) {
+      hint = (st.placing < m.length ? 'Moving' : 'Placing') + ' Mirror ' + letter(st.placing) +
+        ': choose a grid point. With a keyboard, the arrow keys move it and Enter sets it down.';
+    } else hint = 'To move a mirror, choose it here, then choose a new grid point.';
+    $('trayHint').textContent = hint;
+  }
+
+  function startPlacing(k) {
+    if (st.phase !== 'aim' || k > mirrorsNow().length) return;
+    st.placing = k; st.cursor = null;
+    board.setPlacing(true);
+    refreshSight(); renderTray();
+  }
+  function stopPlacing() {
+    if (!st.puzzle.ready) return;            // the first mirrors have to go somewhere
+    st.placing = -1; st.cursor = null;
+    board.setPlacing(false);
+    refreshSight(); renderTray();
+  }
+
+  /* What a spot would do to the two legs that meet at it, in words. */
+  function spotNote(k, c) {
+    if (!cellFree(c, k)) return 'Taken.';
+    var pts = pathWith(k, c), s = P.sight(st.puzzle, pts);
+    var before = k === 0 ? 'the laser' : 'Mirror ' + letter(k - 1);
+    var after = k + 2 === pts.length - 1 ? 'the target' : 'Mirror ' + letter(k + 1);
+    return 'From ' + before + ': ' + (s[k].clear ? 'clear' : 'blocked') + '. To ' + after + ': ' + (s[k + 1].clear ? 'clear' : 'blocked') + '.';
+  }
+
+  /* Somewhere sensible to start the keyboard cursor: where the mirror is, or halfway
+     between its neighbours. */
+  function startSpot(k) {
+    var m = mirrorsNow(), p = st.puzzle;
+    if (k < m.length) return m[k];
+    var a = k === 0 ? p.laser : m[k - 1], b = p.target;
+    return { x: Math.round((a.x + b.x) / 2), y: Math.round((a.y + b.y) / 2) };
+  }
+  function moveCursor(dx, dy) {
+    var p = st.puzzle, c = st.cursor || startSpot(st.placing);
+    if (st.cursor) c = { x: Math.max(p.min, Math.min(p.max, c.x + dx)), y: Math.max(p.min, Math.min(p.max, c.y + dy)) };
+    st.cursor = c;
+    refreshSight();
+    announce(sayNum(c.x) + ', ' + sayNum(c.y) + '. ' + spotNote(st.placing, c));
+  }
+
+  function placeMirror(c) {
+    var k = st.placing, p = st.puzzle;
+    if (k < 0 || st.phase !== 'aim') return;
+    if (!cellFree(c, k)) {
+      Sound.play('nudge');
+      announce('That point is taken. Choose another grid point.');
+      return;
+    }
+    var m = mirrorsNow(), wasReady = p.ready, fromKeys = !!st.cursor;
+    if (k < m.length && same(m[k], c)) { stopPlacing(); return; }   // set back down where it was
+    if (k < m.length) m[k] = c; else m.push(c);
+    P.setMirrors(p, m);
+    // Only the legs that touch this mirror have changed. Everything else typed stays.
+    if (wasReady) [k, k + 1].forEach(function (i) { st.entries[i] = blankEntry(); st.legs[i] = blankLeg(); });
+    else resetLegs();
+
+    board.setPuzzle(p);
+    board.pop(c.x, c.y);
+    Sound.play('bounce', k);
+    if (p.ready) { st.placing = -1; st.cursor = null; board.setPlacing(false); }
+    else { st.placing = m.length; st.cursor = null; }
+    refreshSight();
+    setMission();
+
+    var cut = -1, open = -1;
+    st.sight.forEach(function (w, i) {
+      if (!w.clear && cut < 0) cut = i;
+      if (w.clear && open < 0 && !complete(i)) open = i;
+    });
+    st.active = Math.min(st.active, p.legs.length - 1);
+    if (p.ready) selectLeg(cut >= 0 ? cut : open >= 0 ? open : 0, false);
+    renderAll();
+    updateAim();
+    describeBoard('');
+
+    var said = 'Mirror ' + letter(k) + ' is at ' + sayNum(c.x) + ', ' + sayNum(c.y) + '. ';
+    if (!p.ready) said += 'Now place Mirror ' + letter(m.length) + '.';
+    else if (cut >= 0) said += 'Leg ' + (cut + 1) + ' runs into ' + blockerName(cut) + '. Move a mirror until the path is clear.';
+    else said += 'The path is clear. Fill in the slope formula for each leg.';
+    announce(said);
+
+    if (!p.ready) { if (fromKeys) $('trayList').children[st.placing].focus({ preventScroll: true }); }
+    else if (cut < 0 && (fromKeys || mayFocusBox())) focusField(firstEmptyField(st.active) || 'slope', fromKeys);
+  }
+
+  $('trayList').addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('.mirror-btn') : null;
+    if (!b || b.disabled) return;
+    var k = Number(b.getAttribute('data-mirror'));
+    Sound.play('tick');
+    if (st.placing === k) stopPlacing(); else startPlacing(k);
+  });
+  $('trayList').addEventListener('keydown', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('.mirror-btn') : null;
+    if (!b || b.disabled) return;
+    var k = Number(b.getAttribute('data-mirror'));
+    var step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[ev.key];
+    if (step) {
+      ev.preventDefault();
+      if (st.placing !== k) startPlacing(k);
+      moveCursor(step[0], step[1]);
+    } else if ((ev.key === 'Enter' || ev.key === ' ') && st.placing === k) {
+      ev.preventDefault();                   // Enter sets it down; the first Enter brings up the cursor
+      if (st.cursor) placeMirror(st.cursor); else moveCursor(0, 0);
+    } else if (ev.key === 'Escape' && st.placing === k && st.puzzle.ready) {
+      ev.preventDefault();
+      stopPlacing();
+    }
+  });
+  board.onCell(placeMirror);
+  board.onHover(function (c) {
+    if (st.placing < 0) return;
+    st.cursor = c;
+    refreshSight();
+  });
 
   /* ── settings ────────────────────────────────────────────────────────── */
 
@@ -835,7 +1146,8 @@
     $('setMotion').checked = reduced();
     $('setCoords').checked = settings.coords;
     $('setKeypad').checked = keypadOn();
-    if (st.puzzle) { renderCard(); renderPanels(); }
+    $('setUnlock').checked = settings.unlock;
+    if (st.puzzle) { renderHud(); renderTray(); renderCard(); renderPanels(); }
   }
   function bindSetting(id, key) {
     $(id).addEventListener('change', function () {
@@ -848,6 +1160,7 @@
   bindSetting('setMotion', 'motion');
   bindSetting('setCoords', 'coords');
   bindSetting('setKeypad', 'keypad');
+  bindSetting('setUnlock', 'unlock');
   if (motionQuery && motionQuery.addEventListener) motionQuery.addEventListener('change', applySettings);
 
   /* ── dialogs ─────────────────────────────────────────────────────────── */
@@ -874,6 +1187,7 @@
   $('nextBtn').addEventListener('click', function () {
     if (Date.now() - st.wonAt < 500) return;   // a second Enter meant for Fire must not skip the result
     Sound.play('tick');
+    if (st.goNext) { st.level = progress.level = st.goNext; saveProgress(); }
     newPuzzle(true);
   });
   $('workBtn').addEventListener('click', function () {
@@ -893,12 +1207,20 @@
     if (!b) return;
     var id = Number(b.getAttribute('data-level'));
     if (id === st.level) return;
+    if (!unlocked(id)) {                     // Version B
+      var before = levelInfo(LEVEL_IDS[LEVEL_IDS.indexOf(id) - 1]);
+      Sound.play('nudge');
+      announce(levelInfo(id).label + ' is locked. Hit the target ' + P.UNLOCK_HITS + ' times on ' + before.label + ' to open it.');
+      $('mission').textContent = levelInfo(id).label + ' opens after ' + P.UNLOCK_HITS + ' hits on ' + before.label + '.';
+      window.setTimeout(setMission, 3200);
+      return;
+    }
     st.level = id;
     progress.level = id;
-    Store.saveProgress(progress);
+    saveProgress();
     Sound.play('tick');
     newPuzzle(false);
-    announce(P.level(id).label + ', ' + P.level(id).detail + '. ' + $('mission').textContent);
+    announce(levelInfo(id).label + ', ' + levelInfo(id).detail + '. ' + $('mission').textContent);
   });
   board.onPick(function (node) {
     if (st.phase === 'firing') return;
@@ -907,6 +1229,10 @@
 
   /* ── start ───────────────────────────────────────────────────────────── */
 
+  if (B) {
+    buildStages();
+    while (!unlocked(st.level)) st.level = LEVEL_IDS[LEVEL_IDS.indexOf(st.level) - 1];
+  }
   buildKeypad();
   applySettings();
   newPuzzle(false);
@@ -915,5 +1241,5 @@
   window.addEventListener('resize', function () { board.resize(); });
   board.resize();
 
-  SL.App = { state: st };                    // for the browser tests only
+  SL.App = { state: st, mode: MODE };        // for the browser tests only
 })(window.SlopeLaser = window.SlopeLaser || {});
