@@ -116,7 +116,9 @@
             <span class="f-part f-answer">
               <span class="f-eq" aria-hidden="true">=</span>
               <!-- One box for a whole number. Typing / turns it into a stacked fraction:
-                   what was typed goes on top and a second box opens underneath. -->
+                   what was typed goes on top and a second box opens underneath. Nothing
+                   else shares this column, so its bar sits level with the formula's bar
+                   and both equals signs. -->
               <span class="answer">
                 <span class="slope" id="slopeField">
                   <input class="box box-slope" id="inSlope" data-field="slope" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
@@ -125,12 +127,16 @@
                   <input class="box box-slope" id="inSlopeD" data-field="slopeD" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
                          spellcheck="false" maxlength="4" aria-label="Slope, bottom number" hidden>
                 </span>
-                <button type="button" class="btn undef" id="undefBtn" aria-pressed="false">undefined</button>
               </span>
             </span>
+            <!-- "undefined" has a line of its own under the formula (beside it in a short
+                 frame), so it never moves the answer. -->
+            <span class="undef-row">
+              <span class="undef-ask" id="undefAsk">If the bottom is 0, the slope is</span>
+              <button type="button" class="btn undef" id="undefBtn" aria-pressed="false" aria-describedby="undefAsk">undefined</button>
+            </span>
           </div>
-          <p class="hint" id="slopeHelp">A whole number or a fraction. Type <kbd>/</kbd> for the fraction bar.
-            <b>Undefined</b> if the bottom is 0.</p>
+          <p class="hint" id="slopeHelp">A whole number or a fraction. Type <kbd>/</kbd> for the fraction bar.</p>
 
           <div class="leg-msg" id="legMsg" hidden>
             <p class="leg-msg-head" id="legMsgHead"></p>
