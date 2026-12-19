@@ -440,6 +440,10 @@ Then, manually:
   after any change to the app. Design decisions worth knowing before changing it:
   the beam is aimed by the typed slope alone (the formula boxes are checked and cost a star
   when wrong, but do not stop a hit); a slope is compared as an exact fraction; and a puzzle
-  has at most one horizontal or vertical leg (about 16% each). No standards code is cited on
+  has at most one horizontal or vertical leg (about 16% each). Two display rules were
+  asked for on 2026-12-19 and should stay: every box that takes a substituted value sits
+  inside visible parentheses, and a slope is shown stacked (top, bar, bottom), never with a
+  slash, both while it is typed (`/` in the slope box splits it into two boxes) and wherever
+  the game shows one back. No standards code is cited on
   its page until Dr. Cole confirms one. Its OG card was rendered the same way as Scientific
   Notation Explorer's: Playwright's Chromium with the repo's Nunito injected.

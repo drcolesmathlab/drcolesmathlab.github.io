@@ -573,10 +573,12 @@ footer.site{position:relative;z-index:1;margin-top:46px;padding-bottom:44px}
           <li><strong>Fill in the formula for a leg.</strong> The four boxes are
             <span class="mono">m&nbsp;=&nbsp;(y&#8322;&nbsp;&minus;&nbsp;y&#8321;)&nbsp;/&nbsp;(x&#8322;&nbsp;&minus;&nbsp;x&#8321;)</span>.
             The y-values of the leg&rsquo;s two points go on top and their x-values go
-            underneath. Either point can be point 2, as long as both rows use the same
-            order.</li>
+            underneath. Each box sits inside parentheses, so a number you substitute lands
+            in them, as in <span class="mono">(3)&nbsp;&minus;&nbsp;(&minus;2)</span>.
+            Either point can be point 2, as long as both rows use the same order.</li>
           <li><strong>Work out the slope and type it.</strong> A whole number or a fraction.
-            Any equal form counts, so <span class="mono">6/3</span> and
+            For a fraction, type the top number, then <kbd>/</kbd>: a fraction bar appears
+            with a second box under it for the bottom number. Any equal form counts, so <span class="mono">6/3</span> and
             <span class="mono">2</span> are both right, and so are
             <span class="mono">-4/-7</span> and <span class="mono">4/7</span>. A leg that
             goes straight up or down has a 0 on the bottom: choose
@@ -620,7 +622,9 @@ footer.site{position:relative;z-index:1;margin-top:46px;padding-bottom:44px}
           <kbd>Enter</kbd> in a box goes to the next empty box, then the next leg, then the
           Fire button, where <kbd>Enter</kbd> fires ·
           <kbd>&uarr;</kbd> <kbd>&darr;</kbd> move between the top and bottom rows of the
-          formula · the hyphen key types a minus sign and <kbd>/</kbd> types a fraction.
+          formula, and between the top and bottom of a slope typed as a fraction · the
+          hyphen key types a minus sign · <kbd>/</kbd> in the slope box draws the fraction
+          bar, and <kbd>Backspace</kbd> in an empty bottom box takes it away again.
           On a touch screen the game shows its own number pad; Settings turns it on or off
           anywhere.
         </p>
@@ -685,6 +689,9 @@ footer.site{position:relative;z-index:1;margin-top:46px;padding-bottom:44px}
           <li><strong>Setting the formula up.</strong> y-values on top, x-values
             underneath, and the two points in the same order in both rows. The game names
             each of those mistakes when it sees one.</li>
+          <li><strong>Substituting inside parentheses.</strong> Every number goes into
+            the formula in parentheses, so <span class="mono">(3)&nbsp;&minus;&nbsp;(&minus;2)</span>
+            is read as two numbers and a subtraction, not as a run of minus signs.</li>
           <li><strong>Subtracting integers</strong>, including a negative from a negative,
             which is where most wrong slopes in Levels 2 and 3 come from.</li>
           <li><strong>Slope as steepness and direction.</strong> A wrong answer is not
@@ -767,7 +774,7 @@ footer.site{position:relative;z-index:1;margin-top:46px;padding-bottom:44px}
         <!-- A11Y:START -->
 <h3>Accessibility, honestly</h3>
 <p>The page around this app meets <strong>WCAG 2.1 AA</strong>: a skip link as the first focusable element, a "skip past the interactive app" link before the frame so keyboard users are never trapped inside it, verified colour contrast on every token pair, visible focus rings, 44&nbsp;px touch targets, and full <code>prefers-reduced-motion</code> support.</p>
-<p>The app itself is an existing project embedded here, and it does not meet that bar in full. Specifically: every control is a real button or text box, so the whole game works from the keyboard: Tab moves through the leg tabs, the five boxes and Fire, Enter moves to the next empty box, then the next leg, then Fire, and the up and down arrows move between the top and bottom rows of the fraction. Each box has a spoken name, the grid carries a text description listing every point and its coordinates, and every shot is announced in words through a live region: which leg hit, which missed, which way the beam was off and what to check. Hits and misses are marked with ✓ and ✗ and with text as well as colour, the leg colours are backed by numbers and names, nothing is timed, and reduced motion (from your system or from Settings) shows the beam all at once with no sparks or shake. An on-screen number pad covers touch screens and classroom boards. The gaps: the grid is a canvas, so a screen reader gets the points and the result of each shot in words but cannot explore the picture itself, which is where “too steep” is actually seen. With Show coordinates turned off the points are meant to be read from the picture, and the grid’s description still lists them. And it has been checked with automated tests (axe) and a keyboard-only round in one browser, not yet with a real screen reader.</p>
+<p>The app itself is an existing project embedded here, and it does not meet that bar in full. Specifically: every control is a real button or text box, so the whole game works from the keyboard: Tab moves through the leg tabs, the boxes and Fire, Enter moves to the next empty box, then the next leg, then Fire, and the up and down arrows move between the top and bottom rows of the fraction. A slope typed as a fraction is shown stacked, in two boxes, with the spoken name &quot;6 over 3&quot;. The parentheses around each formula box are decoration and are not read. Each box has a spoken name, the grid carries a text description listing every point and its coordinates, and every shot is announced in words through a live region: which leg hit, which missed, which way the beam was off and what to check. Hits and misses are marked with ✓ and ✗ and with text as well as colour, the leg colours are backed by numbers and names, nothing is timed, and reduced motion (from your system or from Settings) shows the beam all at once with no sparks or shake. An on-screen number pad covers touch screens and classroom boards. The gaps: the grid is a canvas, so a screen reader gets the points and the result of each shot in words but cannot explore the picture itself, which is where “too steep” is actually seen. With Show coordinates turned off the points are meant to be read from the picture, and the grid’s description still lists them. And it has been checked with automated tests (axe) and a keyboard-only round in one browser, not yet with a real screen reader.</p>
 <p class="muted">This app saves progress in your browser's local storage (<code>mathlab.slope-laser.progress</code>, <code>mathlab.slope-laser.settings</code>). Nothing is sent anywhere. Safari clears script-written storage after about a week without a visit, so saved scores can disappear there — that is a browser policy, not a bug I can fix.</p>
 <!-- A11Y:END -->
       </div>

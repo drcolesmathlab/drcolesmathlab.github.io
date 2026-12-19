@@ -74,42 +74,51 @@
           <p class="hint" id="pointsNote" hidden>Coordinates are hidden. Read each point from the grid.</p>
 
           <!-- The slope formula, as boxes. Each box keeps its label (y2, y1 above the
-               bar; x2, x1 below it) after it is filled in, and has its own spoken name. -->
+               bar; x2, x1 below it) after it is filled in, and has its own spoken name.
+               Every box sits inside printed parentheses, because that is how a value is
+               substituted: (3) - (-2), never 3 - -2 (Dr. Cole, 2026-12-19). -->
           <div class="formula" id="formula" role="group" aria-labelledby="legTitle">
             <span class="f-part">
               <i class="f-m" aria-hidden="true">m</i><span class="f-eq" aria-hidden="true">=</span>
               <span class="frac">
                 <span class="frac-row top">
                   <span class="cell"><span class="cell-l" aria-hidden="true">y<sub>2</sub></span>
-                    <input class="box" id="inY2" data-field="y2" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
-                           spellcheck="false" maxlength="3" aria-label="y 2, top left box"></span>
+                    <span class="sub-in"><span class="paren" aria-hidden="true">(</span><input class="box" id="inY2" data-field="y2" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
+                           spellcheck="false" maxlength="3" aria-label="y 2, top left box"><span class="paren" aria-hidden="true">)</span></span></span>
                   <span class="f-op" aria-hidden="true">&minus;</span>
                   <span class="cell"><span class="cell-l" aria-hidden="true">y<sub>1</sub></span>
-                    <input class="box" id="inY1" data-field="y1" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
-                           spellcheck="false" maxlength="3" aria-label="y 1, top right box"></span>
+                    <span class="sub-in"><span class="paren" aria-hidden="true">(</span><input class="box" id="inY1" data-field="y1" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
+                           spellcheck="false" maxlength="3" aria-label="y 1, top right box"><span class="paren" aria-hidden="true">)</span></span></span>
                 </span>
                 <span class="frac-bar" aria-hidden="true"></span>
                 <span class="frac-row bottom">
                   <span class="cell">
-                    <input class="box" id="inX2" data-field="x2" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
-                           spellcheck="false" maxlength="3" aria-label="x 2, bottom left box"><span class="cell-l" aria-hidden="true">x<sub>2</sub></span></span>
+                    <span class="sub-in"><span class="paren" aria-hidden="true">(</span><input class="box" id="inX2" data-field="x2" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
+                           spellcheck="false" maxlength="3" aria-label="x 2, bottom left box"><span class="paren" aria-hidden="true">)</span></span><span class="cell-l" aria-hidden="true">x<sub>2</sub></span></span>
                   <span class="f-op" aria-hidden="true">&minus;</span>
                   <span class="cell">
-                    <input class="box" id="inX1" data-field="x1" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
-                           spellcheck="false" maxlength="3" aria-label="x 1, bottom right box"><span class="cell-l" aria-hidden="true">x<sub>1</sub></span></span>
+                    <span class="sub-in"><span class="paren" aria-hidden="true">(</span><input class="box" id="inX1" data-field="x1" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
+                           spellcheck="false" maxlength="3" aria-label="x 1, bottom right box"><span class="paren" aria-hidden="true">)</span></span><span class="cell-l" aria-hidden="true">x<sub>1</sub></span></span>
                 </span>
               </span>
             </span>
             <span class="f-part f-answer">
               <span class="f-eq" aria-hidden="true">=</span>
+              <!-- One box for a whole number. Typing / turns it into a stacked fraction:
+                   what was typed goes on top and a second box opens underneath. -->
               <span class="answer">
-                <input class="box box-slope" id="inSlope" data-field="slope" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
-                       spellcheck="false" maxlength="12" placeholder="slope" aria-label="Slope" aria-describedby="slopeHelp">
+                <span class="slope" id="slopeField">
+                  <input class="box box-slope" id="inSlope" data-field="slope" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
+                         spellcheck="false" maxlength="12" placeholder="slope" aria-label="Slope" aria-describedby="slopeHelp">
+                  <span class="frac-bar" id="slopeBar" aria-hidden="true" hidden></span>
+                  <input class="box box-slope" id="inSlopeD" data-field="slopeD" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
+                         spellcheck="false" maxlength="4" aria-label="Slope, bottom number" hidden>
+                </span>
                 <button type="button" class="btn undef" id="undefBtn" aria-pressed="false">undefined</button>
               </span>
             </span>
           </div>
-          <p class="hint" id="slopeHelp">A whole number or a fraction, like <span class="mono">3/4</span> or <span class="mono">-5/2</span>.
+          <p class="hint" id="slopeHelp">A whole number or a fraction. Type <kbd>/</kbd> for the fraction bar.
             <b>Undefined</b> if the bottom is 0.</p>
 
           <div class="leg-msg" id="legMsg" hidden>
@@ -158,9 +167,11 @@
       <li><b>Fill in the slope formula for each leg.</b> Put the two points&rsquo; y-values on top and
         their x-values underneath:
         <span class="how-formula"><i>m</i> = (y<sub>2</sub> &minus; y<sub>1</sub>) / (x<sub>2</sub> &minus; x<sub>1</sub>)</span>
-        Either point can be point 2, as long as the top and the bottom use the same order.</li>
-      <li><b>Work out the slope</b> and type it: a whole number, or a fraction like
-        <span class="mono">3/4</span> or <span class="mono">-5/2</span>. It does not have to be simplified.
+        Either point can be point 2, as long as the top and the bottom use the same order.
+        Each number goes inside its own parentheses, so a negative keeps its sign:
+        <span class="mono">(3) &minus; (&minus;2)</span>.</li>
+      <li><b>Work out the slope</b> and type it: a whole number, or a fraction. For a fraction, type
+        the top, then <kbd>/</kbd> for the bar, then the bottom. It does not have to be simplified.
         A leg that goes straight up or down has a 0 on the bottom, so its slope is <b>undefined</b>.</li>
       <li><b>Fire.</b> The laser follows your slopes. A wrong slope sends the beam off course, and the
         game shows you which leg to look at. Fix it and fire again, as many times as you need.</li>

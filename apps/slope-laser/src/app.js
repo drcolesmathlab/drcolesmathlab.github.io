@@ -14,7 +14,9 @@
 
   var LEVEL_IDS = P.LEVELS.map(function (l) { return l.id; });
   var FIELDS = ['y2', 'y1', 'x2', 'x1', 'slope'];
-  var inputs = { y2: $('inY2'), y1: $('inY1'), x2: $('inX2'), x1: $('inX1'), slope: $('inSlope') };
+  // slope is the slope box (the top of the fraction once / is typed); slopeD is the
+  // box that opens under it. Both feed the one entry, "n" or "n/d".
+  var inputs = { y2: $('inY2'), y1: $('inY1'), x2: $('inX2'), x1: $('inX1'), slope: $('inSlope'), slopeD: $('inSlopeD') };
 
   var board = SL.Board.create($('board'));
   var progress = Store.loadProgress(LEVEL_IDS);
@@ -43,25 +45,104 @@
     var leg = st.puzzle.legs[i];
     return { leg: leg, from: st.puzzle.nodes[leg.from], to: st.puzzle.nodes[leg.to] };
   }
-  /* a − b, with a negative b in brackets so it never reads as two minus signs. */
-  function sub(a, b) { return P.fmtNum(a) + ' \u2212 ' + (b < 0 ? '(' + P.fmtNum(b) + ')' : b); }
+  /* (a) − (b): each substituted value in its own parentheses, exactly as in the boxes. */
+  function sub(a, b) { return '(' + P.fmtNum(a) + ') \u2212 (' + P.fmtNum(b) + ')'; }
+  function saySub(a, b) { return sayNum(a) + ' minus ' + sayNum(b); }
 
   function list(words) {
     if (words.length < 2) return words.join('');
     return words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1];
   }
 
-  /* The worked line for a leg: m = (7 − 1) / (5 − 2) = 6/3 = 2. Uses the student's own
-     order of the two points when their formula was right, so it matches their boxes. */
+  /* ── stacked fractions ───────────────────────────────────────────────── */
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+
+  /* A fraction the way it is written by hand: top over bottom with a bar, never a
+     slash (Dr. Cole, 2026-12-19). A screen reader gets it as one phrase. */
+  function fracEl(top, bottom, say, negative) {
+    var f = el('span', 'sfrac');
+    f.setAttribute('role', 'img');
+    f.setAttribute('aria-label', say);
+    if (negative) f.appendChild(el('span', 'sfrac-sign', '\u2212'));
+    var stack = el('span', 'sfrac-stack');
+    stack.appendChild(el('span', 'sfrac-n', top));
+    stack.appendChild(el('span', 'sfrac-d', bottom));
+    f.appendChild(stack);
+    return f;
+  }
+
+  /* A slope value in simplest form: a whole number or "undefined" as text, a fraction stacked. */
+  function slopeNode(sl) {
+    if (sl.undef) return document.createTextNode('undefined');
+    if (sl.d === 1) return document.createTextNode(P.fmtNum(sl.n));
+    return fracEl(String(Math.abs(sl.n)), String(sl.d), P.saySlope(sl), sl.n < 0);
+  }
+
+  function slopeParts(str) {
+    var cut = str.indexOf('/');
+    return cut < 0 ? { frac: false, num: str, den: '' } : { frac: true, num: str.slice(0, cut), den: str.slice(cut + 1) };
+  }
+  function sayTyped(x) { return (x.charAt(0) === '-' ? 'negative ' : '') + x.replace(/^[+-]/, ''); }
+
+  /* The slope exactly as the student typed it: 6 over 3 stays 6 over 3, so the game
+     never does the simplifying for them. Returns { node, say }, or null if it is not a slope. */
+  function typedSlope(str) {
+    var sl = P.parseSlope(str);
+    if (!sl) return null;
+    var p = slopeParts(str);
+    if (p.frac) {
+      return {
+        node: fracEl(p.num.replace(/-/g, '\u2212'), p.den.replace(/-/g, '\u2212'), sayTyped(p.num) + ' over ' + sayTyped(p.den)),
+        say: sayTyped(p.num) + ' over ' + sayTyped(p.den)
+      };
+    }
+    if (sl.undef) return { node: document.createTextNode('undefined'), say: 'undefined' };
+    return { node: document.createTextNode(p.num.replace(/-/g, '\u2212')), say: sayTyped(p.num) };
+  }
+
+  /*
+   * The worked line for a leg, every fraction stacked:
+   *      (7) − (1)     6
+   *  m = ───────── = ─ = 2
+   *      (5) − (2)     3
+   * Uses the student's own order of the two points when their formula was right, so it
+   * matches their boxes. Returns { node, say, plain }: plain is one line of text, for the tests.
+   */
   function worked(i, diag) {
     var e = ends(i);
     var v = diag && diag.formula.ok ? diag.values : { y2: e.to.y, y1: e.from.y, x2: e.to.x, x1: e.from.x };
-    var rise = v.y2 - v.y1, run = v.x2 - v.x1;
-    var raw = P.fmtNum(rise) + '/' + P.fmtNum(run);
-    var s = 'm = (' + sub(v.y2, v.y1) + ') / (' + sub(v.x2, v.x1) + ') = ' + raw;
-    if (run === 0) return s + ', and dividing by 0 is undefined';
-    var simple = P.fmtSlope(P.legSlope(e.leg));
-    return simple === raw ? s : s + ' = ' + simple;
+    var rise = v.y2 - v.y1, run = v.x2 - v.x1, simple = P.legSlope(e.leg);
+    var top = sub(v.y2, v.y1), bottom = sub(v.x2, v.x1);
+    var line = el('span', 'wline');
+    line.appendChild(el('i', 'wline-m', 'm'));
+    line.appendChild(el('span', 'wline-eq', '='));
+    line.appendChild(fracEl(top, bottom, saySub(v.y2, v.y1) + ', over ' + saySub(v.x2, v.x1)));
+    line.appendChild(el('span', 'wline-eq', '='));
+    line.appendChild(fracEl(P.fmtNum(rise), P.fmtNum(run), sayNum(rise) + ' over ' + sayNum(run)));
+    var say = 'm equals ' + saySub(v.y2, v.y1) + ', over ' + saySub(v.x2, v.x1) + ', which is ' + sayNum(rise) + ' over ' + sayNum(run);
+    var plain = 'm = [' + top + '] / [' + bottom + '] = ' + P.fmtNum(rise) + '/' + P.fmtNum(run);
+    if (run === 0) {
+      line.appendChild(el('span', 'wline-note', 'and dividing by 0 is undefined'));
+      say += ', and dividing by 0 is undefined';
+      plain += ', and dividing by 0 is undefined';
+    } else if (simple.d === 1 || simple.n !== rise || simple.d !== run) {
+      line.appendChild(el('span', 'wline-eq', '='));
+      line.appendChild(slopeNode(simple));
+      say += ', which is ' + P.saySlope(simple);
+      plain += ' = ' + P.fmtSlope(simple);
+    }
+    return { node: line, say: say, plain: plain };
+  }
+  function showWorked(host, w) {
+    host.textContent = '';
+    host.appendChild(w.node);
+    host.setAttribute('data-plain', w.plain);
   }
 
   /* Where the beam went, compared with where it needed to go. */
@@ -149,7 +230,10 @@
   function firstEmptyField(i) {
     for (var k = 0; k < FIELDS.length; k++) {
       var f = FIELDS[k], val = st.entries[i][f];
-      if (f === 'slope' ? !P.parseSlope(val) : P.parseInteger(val) === null) return f;
+      if (f !== 'slope') { if (P.parseInteger(val) === null) return f; continue; }
+      if (P.parseSlope(val)) continue;
+      var p = slopeParts(val);                 // a fraction with its top typed still needs its bottom
+      return p.frac && /\d/.test(p.num) ? 'slopeD' : 'slope';
     }
     return '';
   }
@@ -159,8 +243,16 @@
     var neg = s.charAt(0) === '-';
     return (neg ? '-' : '') + s.replace(/-/g, '').slice(0, 2);
   }
+  /* The slope box before it is a fraction: a number, a decimal, the word undefined, or a
+     / that is about to split it. */
   function cleanSlope(s) {
-    return String(s).replace(/[\u2212\u2012\u2013\u2014]/g, '-').replace(/[^0-9a-zA-Z \-\/.()]/g, '').slice(0, 12);
+    return String(s).replace(/[\u2212\u2012\u2013\u2014]/g, '-').replace(/[^0-9a-zA-Z\-\/.]/g, '').slice(0, 12);
+  }
+  /* The top or the bottom of a typed fraction: an integer of up to three digits. */
+  function cleanPart(s) {
+    s = String(s).replace(/[\u2212\u2012\u2013\u2014]/g, '-').replace(/[^0-9-]/g, '');
+    var neg = s.charAt(0) === '-';
+    return (neg ? '-' : '') + s.replace(/-/g, '').slice(0, 3);
   }
 
   /* ── rendering ───────────────────────────────────────────────────────── */
@@ -176,13 +268,14 @@
     });
   }
 
+  /* What a leg tab says. `slope` is set when the tab shows the typed slope, which is
+     drawn stacked if it is a fraction. */
   function chipState(i) {
-    var leg = st.legs[i], d = diag(i);
-    var m = d.slope ? 'm = ' + P.fmtSlope(d.slope) : '';
-    if (leg.state === 'hit') return { cls: 'hit', text: '\u2713 ' + m, say: 'hit, slope ' + P.saySlope(d.slope) };
+    var leg = st.legs[i], d = diag(i), t = typedSlope(st.entries[i].slope);
+    if (leg.state === 'hit' && t) return { cls: 'hit', text: '\u2713 m =', slope: t, say: 'hit, slope ' + t.say };
     if (leg.state === 'slip') return { cls: 'slip', text: '\u2713 check formula', say: 'hit, but check the formula' };
     if (leg.state === 'miss') return { cls: 'miss', text: '\u2717 missed', say: 'missed' };
-    if (d.complete) return { cls: 'armed', text: m, say: 'ready, slope ' + P.saySlope(d.slope) };
+    if (d.complete && t) return { cls: 'armed', text: 'm =', slope: t, say: 'ready, slope ' + t.say };
     return { cls: 'todo', text: 'to do', say: 'to do' };
   }
 
@@ -211,7 +304,9 @@
       btn.children[0].textContent = 'Leg ' + (i + 1);
       btn.children[1].textContent = e.from.short + ' \u2192 ' + e.to.short;
       btn.children[2].textContent = ', ' + e.from.name + ' to ' + e.to.name + ', ';
-      btn.children[3].textContent = cs.text;
+      btn.children[3].textContent = '';
+      btn.children[3].appendChild(el('span', '', cs.text));
+      if (cs.slope) btn.children[3].appendChild(cs.slope.node);
       btn.children[4].textContent = cs.say;
     }
   }
@@ -224,11 +319,18 @@
     if (!show) return;
     box.className = 'leg-msg ' + leg.msg.tone;
     $('legMsgHead').textContent = leg.msg.head;
-    $('legMsgBody').textContent = leg.msg.body;
+    var body = $('legMsgBody');
+    body.textContent = leg.msg.body;
+    if (leg.msg.lock) {                      // "Locked in: m = " and the slope as typed
+      var t = typedSlope(leg.msg.lock);
+      body.textContent = '';
+      body.appendChild(el('span', '', 'Locked in: m ='));
+      if (t) body.appendChild(t.node);
+    }
     var canWork = leg.misses >= 2 && leg.state !== 'hit';
     $('workBtn').hidden = !canWork || leg.work;
     $('workOut').hidden = !(canWork && leg.work);
-    if (canWork && leg.work) $('workOut').textContent = worked(st.active, null);
+    if (canWork && leg.work) showWorked($('workOut'), worked(st.active, null));
   }
 
   function renderCard() {
@@ -243,23 +345,37 @@
     $('pt1Coord').textContent = settings.coords ? coordText(e.from) : '(?, ?)';
     $('pt2Coord').textContent = settings.coords ? coordText(e.to) : '(?, ?)';
     $('pointsNote').hidden = settings.coords;
-    FIELDS.forEach(function (f) {
-      var el = inputs[f];
-      el.value = entry[f];
-      el.readOnly = isLocked;
-      el.setAttribute('inputmode', keypadOn() ? 'none' : 'text');
-      var marked = !!leg.marks[f];
-      el.classList.toggle('mark', marked);
-      if (marked) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
+    FIELDS.concat('slopeD').forEach(function (f) {
+      var box = inputs[f], key = f === 'slopeD' ? 'slope' : f;
+      if (key !== 'slope') box.value = entry[f];
+      box.readOnly = isLocked;
+      box.setAttribute('inputmode', keypadOn() ? 'none' : 'text');
+      var marked = !!leg.marks[key];
+      box.classList.toggle('mark', marked);
+      if (marked) box.setAttribute('aria-invalid', 'true'); else box.removeAttribute('aria-invalid');
     });
+    renderSlope();
     renderUndef();
     $('undefBtn').disabled = isLocked;
     renderMessage();
   }
 
   function renderUndef() {
-    var s = P.parseSlope(inputs.slope.value);
-    $('undefBtn').setAttribute('aria-pressed', String(!!(s && s.undef)));
+    var sl = P.parseSlope(st.entries[st.active].slope);
+    $('undefBtn').setAttribute('aria-pressed', String(!!(sl && sl.undef && !sl.overZero)));
+  }
+
+  /* The slope answer: one box, or a top box, a bar and a bottom box once it is a fraction. */
+  function renderSlope() {
+    var p = slopeParts(st.entries[st.active].slope);
+    $('slopeField').classList.toggle('is-frac', p.frac);
+    $('slopeBar').hidden = !p.frac;
+    inputs.slopeD.hidden = !p.frac;
+    if (inputs.slope.value !== p.num) inputs.slope.value = p.num;
+    if (inputs.slopeD.value !== p.den) inputs.slopeD.value = p.den;
+    inputs.slope.placeholder = p.frac ? '' : 'slope';
+    inputs.slope.setAttribute('aria-label', p.frac ? 'Slope, top number' : 'Slope');
+    inputs.slope.classList.toggle('word', /[a-z]/i.test(p.num));
   }
 
   function renderFire() {
@@ -351,19 +467,29 @@
   function ensureVisible(el) {
     var r = el.getBoundingClientRect();
     var h = window.innerHeight || document.documentElement.clientHeight;
+    // On a wide screen the Fire row sticks to the bottom edge and covers what is under it.
+    var fr = $('fireRow');
+    if (el !== fr && !fr.hidden && window.getComputedStyle(fr).position === 'sticky' &&
+        (el.compareDocumentPosition(fr) & 4)) h = Math.min(h, fr.getBoundingClientRect().top);
     if (r.top >= 0 && r.bottom <= h) return;
-    el.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: r.height > h ? 'start' : 'nearest' });
+    var dy = (r.height > h || r.top < 0) ? r.top : r.bottom - h;
+    window.scrollBy({ top: dy, behavior: reduced() ? 'auto' : 'smooth' });
   }
 
   /* Focusing a box on a touch screen opens the system keyboard, which hides the grid.
      So only move focus into a box when that will not happen. */
   function mayFocusBox() { return keypadOn() || !(coarseQuery && coarseQuery.matches); }
 
-  function focusField(f, force) {
+  /* `caret` puts the cursor at the end instead of selecting what is there: used when
+     moving within the slope fraction, where the next key should add, not replace. */
+  function focusField(f, force, caret) {
     st.lastField = f;
     if (force || mayFocusBox()) {
-      inputs[f].focus({ preventScroll: true });
-      if (!inputs[f].readOnly && inputs[f].select) inputs[f].select();
+      var box = inputs[f];
+      box.focus({ preventScroll: true });
+      if (box.readOnly) return;
+      if (caret && box.setSelectionRange) box.setSelectionRange(box.value.length, box.value.length);
+      else if (box.select) box.select();
     }
   }
 
@@ -391,21 +517,48 @@
 
   /* ── typing ──────────────────────────────────────────────────────────── */
 
-  function onInput(f) {
-    var i = st.active, leg = st.legs[i], el = inputs[f];
-    if (locked(i)) { el.value = st.entries[i][f]; return; }
-    var val = f === 'slope' ? cleanSlope(el.value) : cleanInt(el.value);
-    if (el.value !== val) el.value = val;
+  /*
+   * A box changed. f is the box; `forced`, when given, is a whole new value for the
+   * slope (the undefined button, or a fraction being taken apart again).
+   * Typing / in the slope box splits it: what is there becomes the top of a stacked
+   * fraction and the cursor drops into a new box underneath.
+   */
+  function onInput(f, forced) {
+    var i = st.active, leg = st.legs[i], entry = st.entries[i];
+    var key = f === 'slopeD' ? 'slope' : f, val, split = false;
+    if (locked(i)) { if (key === 'slope') renderSlope(); else inputs[f].value = entry[f]; return; }
+    if (key !== 'slope') {
+      val = cleanInt(inputs[f].value);
+      if (inputs[f].value !== val) inputs[f].value = val;
+    } else if (forced !== undefined) {
+      val = forced;
+    } else if (slopeParts(entry.slope).frac) {
+      val = cleanPart(inputs.slope.value) + '/' + cleanPart(inputs.slopeD.value);
+    } else {
+      var raw = cleanSlope(inputs.slope.value), cut = raw.indexOf('/');
+      if (cut >= 0) { val = cleanPart(raw.slice(0, cut)) + '/' + cleanPart(raw.slice(cut + 1)); split = true; }
+      else val = raw;
+    }
     var was = complete(i);
-    st.entries[i][f] = val;
+    entry[key] = val;
+    if (key === 'slope') renderSlope();
     if (leg.state !== 'open') leg.state = 'open';
-    if (leg.marks[f]) {
-      leg.marks[f] = false;
-      el.classList.remove('mark');
-      el.removeAttribute('aria-invalid');
+    if (leg.marks[key]) {
+      leg.marks[key] = false;
+      (key === 'slope' ? [inputs.slope, inputs.slopeD] : [inputs[f]]).forEach(function (box) {
+        box.classList.remove('mark');
+        box.removeAttribute('aria-invalid');
+      });
     }
     if (!was && complete(i)) Sound.play('arm');
-    updateAim(); renderUndef(); renderChips(); renderFire();
+    updateAim(); renderUndef(); renderChips(); renderFire(); renderKeypadState();
+    if (split) focusField('slopeD', true, true);
+  }
+
+  /* Backspace in an empty bottom box: the fraction goes back to being one box. */
+  function unsplitSlope() {
+    onInput('slope', slopeParts(st.entries[st.active].slope).num);
+    focusField('slope', true, true);
   }
 
   /* The barrel swings to leg 1's slope as soon as there is one. */
@@ -422,15 +575,26 @@
       if (ev.key === 'Enter') { ev.preventDefault(); advance(); return; }
       // Up and down move between the top row and the bottom row of the fraction.
       var jump = { ArrowDown: { y2: 'x2', y1: 'x1' }, ArrowUp: { x2: 'y2', x1: 'y1' } }[ev.key];
-      if (jump && jump[f]) { ev.preventDefault(); focusField(jump[f], true); }
+      if (jump && jump[f]) { ev.preventDefault(); focusField(jump[f], true); return; }
+      // In the slope fraction, down (or another /) goes to the bottom box.
+      if (f === 'slope' && slopeParts(st.entries[st.active].slope).frac && (ev.key === 'ArrowDown' || ev.key === '/')) {
+        ev.preventDefault(); focusField('slopeD', true, true);
+      }
     });
+  });
+  inputs.slopeD.addEventListener('input', function () { onInput('slopeD'); });
+  inputs.slopeD.addEventListener('focus', function () { st.lastField = 'slopeD'; renderKeypadState(); });
+  inputs.slopeD.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') { ev.preventDefault(); advance(); }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); focusField('slope', true, true); }
+    else if (ev.key === 'Backspace' && inputs.slopeD.value === '' && !locked(st.active)) { ev.preventDefault(); unsplitSlope(); }
   });
 
   $('undefBtn').addEventListener('click', function () {
     if (locked(st.active)) return;
-    var s = P.parseSlope(inputs.slope.value);
-    inputs.slope.value = s && s.undef ? '' : 'undefined';
-    onInput('slope');
+    var sl = P.parseSlope(st.entries[st.active].slope);
+    onInput('slope', sl && sl.undef && !sl.overZero ? '' : 'undefined');
+    st.lastField = 'slope';
     Sound.play('tick');
   });
 
@@ -439,7 +603,7 @@
   function buildKeypad() {
     var host = $('keypad');
     var keys = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '-', '0', '/'];
-    keys.forEach(function (k) { host.appendChild(padKey(k, k === '-' ? '\u2212' : k, k === '-' ? 'minus' : k === '/' ? 'slash, for a fraction' : k)); });
+    keys.forEach(function (k) { host.appendChild(padKey(k, k === '-' ? '\u2212' : k, k === '-' ? 'minus' : k === '/' ? 'fraction bar' : k)); });
     host.appendChild(padKey('back', '\u232b', 'delete'));
     host.appendChild(padKey('undefined', 'undefined', 'undefined'));
     host.appendChild(padKey('next', 'Next \u25b8', 'next box'));
@@ -458,22 +622,29 @@
   function padPress(key) {
     if (st.phase !== 'aim') return;
     if (key === 'next') { Sound.play('tick'); advance(); return; }
-    var f = st.lastField || 'y2';
     if (locked(st.active)) return;
-    if (key === 'undefined') f = 'slope';
-    else if (key === '/' && f !== 'slope') return;
-    var el = inputs[f];
-    if (key === 'undefined') el.value = 'undefined';
-    else if (key === 'back') el.value = /[a-z]/i.test(el.value) ? '' : el.value.slice(0, -1);
-    else el.value = (/[a-z]/i.test(el.value) ? '' : el.value) + key;
-    st.lastField = f;
-    onInput(f);
+    var f = st.lastField || 'y2', box = inputs[f];
+    var inFraction = slopeParts(st.entries[st.active].slope).frac;
+    if (key === 'undefined') { onInput('slope', 'undefined'); st.lastField = 'slope'; }
+    else if (key === '/') {
+      if (f !== 'slope' || inFraction) return;         // only the slope takes a fraction bar, and only one
+      box.value += '/';
+      onInput('slope');
+    }
+    else if (key === 'back' && f === 'slopeD' && box.value === '') unsplitSlope();
+    else {
+      if (key === 'back') box.value = /[a-z]/i.test(box.value) ? '' : box.value.slice(0, -1);
+      else box.value = (/[a-z]/i.test(box.value) ? '' : box.value) + key;
+      onInput(f);
+    }
     Sound.play('tick');
     renderKeypadState();
   }
   function renderKeypadState() {
     var slash = $('keypad').querySelector('[data-key="/"]');
-    if (slash) slash.setAttribute('aria-disabled', String(st.lastField !== 'slope'));
+    if (!slash || !st.puzzle) return;
+    var ok = st.lastField === 'slope' && !slopeParts(st.entries[st.active].slope).frac;
+    slash.setAttribute('aria-disabled', String(!ok));
   }
 
   /* ── firing ──────────────────────────────────────────────────────────── */
@@ -527,7 +698,7 @@
       if (step.outcome === 'hit') {
         if (d.formula.ok) {
           leg.state = 'hit'; leg.marks = {};
-          leg.msg = { tone: 'good', head: 'Leg ' + (i + 1) + ' hit ' + e.to.name + '.', body: 'Locked in: m = ' + P.fmtSlope(d.slope) + '.' };
+          leg.msg = { tone: 'good', head: 'Leg ' + (i + 1) + ' hit ' + e.to.name + '.', body: 'Locked in.', lock: st.entries[i].slope };
         } else {
           slips++;
           leg.state = 'slip'; leg.marks = copy(d.formula.marks);
@@ -609,7 +780,7 @@
       head.textContent = 'Leg ' + (i + 1) + ': ' + e.from.name + ' to ' + e.to.name;
       var line = document.createElement('span');
       line.className = 'worked-m';
-      line.textContent = worked(i, d);
+      showWorked(line, worked(i, d));
       li.appendChild(head); li.appendChild(line);
       if (!d.formula.ok) {
         var slip = document.createElement('span');
@@ -709,7 +880,7 @@
     st.legs[st.active].work = true;
     board.setReview(st.active);
     renderMessage();
-    announce('The work for leg ' + (st.active + 1) + ': ' + $('workOut').textContent + '. Type it into the boxes.');
+    announce('The work for leg ' + (st.active + 1) + ': ' + worked(st.active, null).say + '. Type it into the boxes.');
   });
   $('legChips').addEventListener('click', function (ev) {
     var b = ev.target.closest ? ev.target.closest('.chip') : null;

@@ -629,9 +629,11 @@ module.exports = {
         liveRegion: true,
         notes:
           'every control is a real button or text box, so the whole game works from the ' +
-          'keyboard: Tab moves through the leg tabs, the five boxes and Fire, Enter moves ' +
+          'keyboard: Tab moves through the leg tabs, the boxes and Fire, Enter moves ' +
           'to the next empty box, then the next leg, then Fire, and the up and down arrows ' +
-          'move between the top and bottom rows of the fraction. Each box has a spoken ' +
+          'move between the top and bottom rows of the fraction. A slope typed as a ' +
+          'fraction is shown stacked, in two boxes, with the spoken name "6 over 3". The ' +
+          'parentheses around each formula box are decoration and are not read. Each box has a spoken ' +
           'name, the grid carries a text description listing every point and its ' +
           'coordinates, and every shot is announced in words through a live region: which ' +
           'leg hit, which missed, which way the beam was off and what to check. Hits and ' +

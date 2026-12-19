@@ -239,7 +239,7 @@ header.bar {
 
 .chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; }
 .chip {
-  appearance: none; width: 100%; min-height: 62px;
+  appearance: none; width: 100%; min-height: 76px;
   display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
   padding: 6px 10px 7px 13px;
   background: var(--panel);
@@ -255,7 +255,11 @@ header.bar {
 .chip[aria-pressed="true"] { border-color: var(--leg); background: var(--panel-2); box-shadow: 0 0 18px -6px var(--leg); }
 .chip-n { font-size: 12px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; color: var(--leg); }
 .chip-path { font-size: 15px; font-weight: 800; color: var(--ink); white-space: nowrap; }
-.chip-state { font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--ink-faint); white-space: nowrap; }
+.chip-state {
+  font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--ink-faint); white-space: nowrap;
+  display: inline-flex; align-items: center; gap: .45em;
+  min-height: 2.5em;                       /* a stacked fraction fits without the tab growing */
+}
 .chip.armed .chip-state { color: var(--ink); }
 .chip.hit .chip-state { color: var(--good); }
 .chip.slip .chip-state { color: var(--gold); }
@@ -293,7 +297,10 @@ header.bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 6px;
   font-size: clamp(20px, 2.1vw, 26px);
   color: var(--ink);
+  /* Room for the slope as a fraction, so the card does not grow when / is typed. */
+  min-height: calc(3.8em + 14px + max(32px, var(--undef-h, 32px)));
 }
+@media (pointer: coarse) { .formula { --undef-h: 44px; } }
 .f-part { display: inline-flex; align-items: center; gap: .3em; }
 .f-m { font-style: italic; font-weight: 900; }
 .f-eq, .f-op { font-family: var(--mono); font-weight: 700; padding: 0 .06em; }
@@ -305,7 +312,14 @@ header.bar {
 .frac-bar { align-self: stretch; height: 3px; border-radius: 2px; background: var(--ink); }
 .cell { display: inline-flex; flex-direction: column; align-items: center; }
 .cell-l { font-size: .58em; font-weight: 800; font-style: italic; color: var(--ink-faint); line-height: 1.35; }
-.answer { display: inline-flex; flex-direction: column; align-items: stretch; gap: 5px; }
+/* Each substitution box sits in printed parentheses: a value goes into the formula
+   as (3) or (-2), so a negative never runs into the minus sign beside it. */
+.sub-in { display: inline-flex; align-items: center; }
+.paren { font: 400 1.62em/1 var(--sans); color: var(--ink); height: 1.06em; margin-top: -.1em; }
+/* The slope answer: one box, or a stacked fraction (box, bar, box) once / is typed. */
+.answer { display: inline-flex; flex-direction: column; align-items: center; gap: 5px; }
+.slope { display: inline-flex; flex-direction: column; align-items: stretch; gap: .16em; }
+.slope .frac-bar { align-self: stretch; }
 sub { font-size: .68em; font-style: normal; line-height: 0; }
 
 .box {
@@ -320,8 +334,10 @@ sub { font-size: .68em; font-style: normal; line-height: 0; }
   transition: border-color .12s, box-shadow .12s, background .12s;
 }
 .box::placeholder { color: var(--ink-faint); font-family: var(--sans); font-style: italic; font-weight: 700; opacity: 1; }
-.box-slope { width: 5em; }
+.box-slope { width: 3.9em; }             /* fits beside the formula at every size, so nothing wraps */
 .box-slope::placeholder { font-size: .7em; }
+/* The word "undefined" is nine letters: smaller type in a box of the same size. */
+.box-slope.word { font-size: .68em; width: calc(3.9em / .68); height: calc(1.72em / .68); }
 .box:focus { outline: none; border-color: var(--leg); box-shadow: 0 0 0 3px color-mix(in srgb, var(--leg) 35%, transparent), 0 0 18px -2px var(--leg); }
 .box.mark { border-style: dashed; border-color: var(--gold); background: #231d05; animation: wobble .4s ease-in-out; }
 .box[readonly] { border-color: #2f7d5b; background: #071a13; color: var(--ink-soft); }
@@ -342,6 +358,17 @@ sub { font-size: .68em; font-style: normal; line-height: 0; }
 .leg-msg.warn { border-left-color: var(--gold); }
 .leg-msg-head { font-weight: 900; font-size: 17px; color: var(--ink); }
 .leg-msg-body { font-size: 16px; color: var(--ink-soft); }
+.leg-msg-body:has(.sfrac) { display: inline-flex; align-items: center; gap: .4em; }
+
+/* A stacked fraction: top over bottom with a bar. Used wherever a slope or a worked
+   step is shown, in place of a slash. */
+.sfrac { display: inline-flex; align-items: center; gap: .18em; vertical-align: middle; white-space: nowrap; font-family: var(--mono); font-weight: 700; }
+.sfrac-stack { display: inline-flex; flex-direction: column; align-items: stretch; text-align: center; line-height: 1.18; }
+.sfrac-n { border-bottom: 2px solid currentColor; padding: 0 .3em 1px; }
+.sfrac-d { padding: 1px .3em 0; }
+.wline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .25em .5em; }
+.wline-m { font-family: var(--sans); font-weight: 900; }
+.wline-note { font-family: var(--sans); font-weight: 700; color: var(--ink-soft); }
 .work {
   font-family: var(--mono); font-weight: 700; font-size: 16px; color: var(--ink);
   background: var(--well); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px;
@@ -485,7 +512,6 @@ sub { font-size: .68em; font-style: normal; line-height: 0; }
    ========================================================================== */
 @media (min-width: 1100px) and (min-height: 700px) {
   body { font-size: 17px; }
-  .formula { font-size: 28px; }
   .card h3 { font-size: 21px; }
   .f-ref { font-size: 17px; }
   .pt dd { font-size: 24px; }
@@ -498,9 +524,13 @@ sub { font-size: .68em; font-style: normal; line-height: 0; }
   .app { gap: 9px; padding-top: 8px; }
   header.bar { padding-bottom: 8px; }
   .aim { gap: 9px; }
-  .chip { min-height: 56px; padding-top: 4px; padding-bottom: 5px; }
+  .chip { min-height: 70px; padding-top: 3px; padding-bottom: 3px; }
   .card { padding: 10px 14px 12px; gap: 9px; }
-  .formula { font-size: 22px; }
+  /* "undefined" moves beside the stacked slope here, so a miss message still fits
+     above the Fire button. */
+  .formula { font-size: 22px; min-height: calc(3.8em + 8px); }
+  .answer { flex-direction: row; gap: 7px; }
+  .undef { font-size: 13px; padding: 2px 6px; }
   .board-wrap { width: min(100%, max(280px, calc(100vh - 132px))); }
 }
 
@@ -514,6 +544,7 @@ sub { font-size: .68em; font-style: normal; line-height: 0; }
   .stat { padding: 4px 10px; }
   .stat-k { font-size: 11px; }
   .card { padding: 12px 12px 14px; }
+  .formula { font-size: 19px; }
   .board-wrap { width: min(100%, max(280px, calc(100vh - 120px))); }
 }
 
