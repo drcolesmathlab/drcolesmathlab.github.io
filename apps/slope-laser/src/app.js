@@ -752,17 +752,26 @@
     renderHud(); renderTray(); renderCard(); renderFire();
     ensureVisible($('boardWrap'));
 
+    // The sound of a shot: a surge as the laser fires, a sizzle while the beam is in the
+    // air, a tinkle at each mirror. With reduced motion the board shows the whole path at
+    // once, so the same sounds are played in order over about a second instead.
+    var quick = reduced(), rung = 0;
+    function after() { return 0.5 + rung * 0.1; }
     board.fire(steps, {
-      onCharge: function () { Sound.play('charge'); },
-      onLaunch: function () { Sound.play('zap'); },
+      onCharge: function () { Sound.play('surge'); },
+      onLaunch: function () {
+        if (quick) { Sound.play('surge'); Sound.play('fizz', null, 0.4); }
+        else Sound.sizzle(true);
+      },
       onBounce: function (i) {
-        Sound.play('bounce', i);
+        Sound.play('tinkle', i, quick ? after() : 0);
+        rung++;
         st.legs[i].state = 'hit';            // the tab turns green as the mirror rings
         renderChips();
       },
-      onTarget: function () { Sound.play('hit'); },
-      onMiss: function () { Sound.play('miss'); },
-      onDone: function () { resolve(steps); }
+      onTarget: function () { Sound.sizzle(false); Sound.play('hit', null, quick ? after() : 0); },
+      onMiss: function () { Sound.sizzle(false); Sound.play('miss', null, quick ? after() : 0); },
+      onDone: function () { Sound.sizzle(false); resolve(steps); }
     });
   }
 
@@ -1093,7 +1102,7 @@
 
     board.setPuzzle(p);
     board.pop(c.x, c.y);
-    Sound.play('bounce', k);
+    Sound.play('tinkle', k);
     if (p.ready) { st.placing = -1; st.cursor = null; board.setPlacing(false); }
     else { st.placing = m.length; st.cursor = null; }
     refreshSight();

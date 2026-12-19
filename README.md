@@ -447,6 +447,15 @@ Then, manually:
   the game shows one back. No standards code is cited on
   its page until Dr. Cole confirms one. Its OG card was rendered the same way as Scientific
   Notation Explorer's: Playwright's Chromium with the repo's Nunito injected.
+- **Slope Laser's shot is three sounds**, asked for on 2026-12-19: a brief electrical
+  surge as the laser fires (`surge`), a sizzle for as long as the beam is in the air
+  (`Sound.sizzle(true)` at launch, `false` when it lands or dies) and a small glassy
+  tinkle at each mirror (`tinkle`). All in `src/sound.js`, all Web Audio, no files. With
+  reduced motion the board shows the path at once, so `fire()` in `src/app.js` plays the
+  same sounds in order over about a second. iPhone Safari only starts audio inside a tap,
+  so `sound.js` listens for the first touch or key on the page and starts the audio there
+  (`unlock`), and again after the phone has paused it. Nobody has listened to these on a
+  real iPhone yet, and the phone's silent switch mutes Web Audio whatever the page does.
 - **Slope Laser has a large-text mode** (added 2026-12-19 for a student who needs 18 point
   type at the least). The **Large text** button in the header, and the same switch in
   Settings, puts `large` on `<html>`; the choice is kept in `mathlab.slope-laser.settings`
