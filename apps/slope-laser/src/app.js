@@ -235,9 +235,26 @@
     });
     if (B && !p.ready) parts.push('Mirrors still to place: ' + (p.need - (p.nodes.length - 2)));
     st.sight.forEach(function (w, i) { if (!w.clear) parts.push('Leg ' + (i + 1) + ' is blocked by ' + blockerName(i)); });
+    renderPoints();
     $('board').setAttribute('aria-label',
       'Coordinate grid from ' + sayNum(p.min) + ' to ' + sayNum(p.max) + ' on both axes. ' +
       parts.join('. ') + '.' + (extra ? ' ' + extra : ''));
+  }
+
+  /* Large text: the grid's name tags drop their coordinates (at 18 point they would
+     cover the grid), and the points are listed under the grid instead. */
+  function renderPoints() {
+    var host = $('pointsList'), show = settings.large && settings.coords && !!st.puzzle;
+    host.hidden = !show;
+    if (!show) return;
+    host.textContent = '';
+    st.puzzle.nodes.forEach(function (n) {
+      var li = el('li', 'points-item');
+      li.appendChild(el('span', 'points-name', n.name));
+      li.appendChild(document.createTextNode(' '));
+      li.appendChild(el('span', 'points-at', coordText(n)));
+      host.appendChild(li);
+    });
   }
 
   /* ── state helpers ───────────────────────────────────────────────────── */
@@ -311,8 +328,7 @@
   function chipState(i) {
     var leg = st.legs[i], d = diag(i), t = typedSlope(st.entries[i].slope);
     if (blocked(i)) {
-      var what = st.sight[i].by === 'wall' ? 'wall in the way' : 'blocked';
-      return { cls: 'miss', text: '\u2717 ' + what, say: 'blocked by ' + blockerName(i) };
+      return { cls: 'miss', text: '\u2717 blocked', say: 'blocked by ' + blockerName(i) };
     }
     var eq = t && t.say === 'undefined' ? '' : 'm =';     // "m = undefined" does not fit a narrow tab
     if (leg.state === 'hit' && t) return { cls: 'hit', text: ('\u2713 ' + eq).trim(), slope: t, say: 'hit, slope ' + t.say };
@@ -483,11 +499,11 @@
   /* How much the banner would cover if it sat at the top (top = 14) or the bottom
      (top = null) of the grid: points under it count most, near misses a little. */
   function bannerClash(el, top) {
-    var p = st.puzzle, size = $('boardWrap').clientWidth, span = p.max - p.min + 2 * board.EDGE;
+    var p = st.puzzle, size = $('boardWrap').clientWidth, span = p.max - p.min + 2 * board.edge();
     var w = el.offsetWidth, h = el.offsetHeight;
     var x0 = (size - w) / 2, y0 = top === null ? size - 14 - h : top, score = 0;
     p.nodes.forEach(function (n) {
-      var x = (n.x - p.min + board.EDGE) / span * size, y = (p.max + board.EDGE - n.y) / span * size;
+      var x = (n.x - p.min + board.edge()) / span * size, y = (p.max + board.edge() - n.y) / span * size;
       var dx = Math.max(x0 - x, 0, x - (x0 + w)), dy = Math.max(y0 - y, 0, y - (y0 + h));
       var d = Math.sqrt(dx * dx + dy * dy);
       score += d === 0 ? 3 : d < 40 ? 2 : d < 90 ? 1 : 0;
@@ -731,7 +747,7 @@
 
     st.phase = 'firing';
     st.shots++;
-    var steps = P.shotPlan(st.puzzle, st.entries, board.EDGE);
+    var steps = P.shotPlan(st.puzzle, st.entries, board.edge());
     hideBanner();
     renderHud(); renderTray(); renderCard(); renderFire();
     ensureVisible($('boardWrap'));
@@ -1139,6 +1155,10 @@
 
   function applySettings() {
     Sound.setEnabled(settings.sound);
+    document.documentElement.classList.toggle('large', settings.large);
+    board.setLarge(settings.large);
+    $('largeBtn').setAttribute('aria-pressed', String(settings.large));
+    $('setLarge').checked = settings.large;
     board.setReduced(reduced());
     board.setShowCoords(settings.coords);
     document.documentElement.classList.toggle('reduced', reduced());
@@ -1147,7 +1167,7 @@
     $('setCoords').checked = settings.coords;
     $('setKeypad').checked = keypadOn();
     $('setUnlock').checked = settings.unlock;
-    if (st.puzzle) { renderHud(); renderTray(); renderCard(); renderPanels(); }
+    if (st.puzzle) { renderHud(); renderTray(); renderCard(); renderPanels(); renderPoints(); }
   }
   function bindSetting(id, key) {
     $(id).addEventListener('change', function () {
@@ -1161,6 +1181,14 @@
   bindSetting('setCoords', 'coords');
   bindSetting('setKeypad', 'keypad');
   bindSetting('setUnlock', 'unlock');
+  bindSetting('setLarge', 'large');
+  $('largeBtn').addEventListener('click', function () {
+    settings.large = !settings.large;
+    Store.saveSettings(settings);
+    applySettings();
+    Sound.play('tick');
+    announce('Large text ' + (settings.large ? 'on. Every word and number is at least 18 point.' : 'off.'));
+  });
   if (motionQuery && motionQuery.addEventListener) motionQuery.addEventListener('change', applySettings);
 
   /* ── dialogs ─────────────────────────────────────────────────────────── */
@@ -1241,5 +1269,5 @@
   window.addEventListener('resize', function () { board.resize(); });
   board.resize();
 
-  SL.App = { state: st, mode: MODE };        // for the browser tests only
+  SL.App = { state: st, mode: MODE, board: board };   // for the browser tests only
 })(window.SlopeLaser = window.SlopeLaser || {});

@@ -394,7 +394,9 @@ const literal = [
   ['#04202b', '#c77dff', 4.5, 'undefined pressed, violet'], ['#04202b', '#ff9500', 4.5, 'undefined pressed, orange'],
   ['#04202b', '#ffcc00', 4.5, 'undefined pressed, gold'],
   ['#7077a6', '#060714', 3, 'box border in the well'],
-  ['#04202b', '#ffffff', 4.5, 'Version B: the mirror being placed'], ['#a2aacb', '#050610', 4.5, 'Version B: a locked stage']
+  ['#04202b', '#ffffff', 4.5, 'Version B: the mirror being placed'], ['#a2aacb', '#050610', 4.5, 'Version B: a locked stage'],
+  ['#04202b', '#00d4ff', 4.5, 'Large text button, on'], ['#c3cae6', '#101331', 4.5, 'large text: numbers on the grid'],
+  ['#c3cae6', '#090a1c', 4.5, 'large text: a number against the dark edge that keeps it clear of a wall']
 ];
 pairs.forEach(([fg, bg, min]) => {
   ok(tok[fg] && tok[bg], `token ${fg} or ${bg} missing from styles.css`);

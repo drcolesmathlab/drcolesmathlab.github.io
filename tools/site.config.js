@@ -626,6 +626,10 @@ module.exports = {
       // Tested 2026-12-18 in headless Chromium: axe (WCAG 2.1 A/AA + best practice) on the
       // start, a missed shot, the result and both dialogs, at 1280 and 375 px; and a
       // keyboard-only round (Tab, Enter, arrows) through a miss and a hit.
+      // Large text, 2026-12-19, same browser: every piece of text measured at 24 px or
+      // more and checked for clipping, overlap and sideways scroll on 208 screens (eight
+      // sizes from 375 px to 1920 px, both versions), again with the device text size at
+      // 125% and 150%; axe with large text on. The text on the grid was checked by eye.
       a11y: {
         keyboard: 'full',
         liveRegion: true,
@@ -642,13 +646,21 @@ module.exports = {
           'misses are marked with ✓ and ✗ and with text as well as colour, the leg colours ' +
           'are backed by numbers and names, nothing is timed, and reduced motion (from ' +
           'your system or from Settings) shows the beam all at once with no sparks or ' +
-          'shake. An on-screen number pad covers touch screens and classroom boards. The ' +
+          'shake. An on-screen number pad covers touch screens and classroom boards. A ' +
+          'Large text switch on the first screen, and in Settings, makes every word and ' +
+          'number at least 18 point (24 px), on the grid as well, and is remembered. Sizes ' +
+          'follow the text size set on the device, so a larger setting there makes them ' +
+          'larger again. With large text on, the tags on the grid show names only and the ' +
+          'coordinates are listed under the grid, and on a phone a four-quadrant grid ' +
+          'numbers every fourth line. The ' +
           'gaps: the grid is a canvas, so a screen reader gets the points and the result ' +
           'of each shot in words but cannot explore the picture itself, which is where ' +
           '“too steep” is actually seen. With Show coordinates turned off the points are ' +
           'meant to be read from the picture, and the grid’s description still lists ' +
           'them. And it has been checked with automated tests (axe) and a keyboard-only ' +
-          'round in one browser, not yet with a real screen reader.',
+          'round in one browser, not yet with a real screen reader. Large text has been ' +
+          'measured and looked at in that one browser, not yet tried by a student with ' +
+          'low vision, with a screen magnifier, or on a real phone.',
       },
 
       og: {

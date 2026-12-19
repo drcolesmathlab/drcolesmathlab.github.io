@@ -39,13 +39,35 @@
       particles: [], rings: [], shake: 0, flash: 0, flashColor: '#ffffff',
       mirrors: {}, mirrorGlow: {}, labels: [],
       sight: [], cursor: null, placing: false, onCell: null, onHover: null, hover: '',
+      large: false, root: 16, edge: EDGE,
       t: 0, last: 0, onPick: null
     };
 
     function sx(x) { return (x - S.lo) * S.scale; }
     function sy(y) { return (S.hi - y) * S.scale; }
     function nodeR() { return clamp(S.scale * 0.4, 8, 22); }
-    function fontPx() { return clamp(S.size / 36, 11, 19); }
+    /* Text on the canvas follows the page's root size (so a device's text-size setting
+       scales it), and in large-text mode none of it is under 18 point (1.5rem). */
+    function textMin() { return S.large ? 1.5 * S.root : 0; }
+    function fontPx() { return Math.max(textMin(), clamp(S.size / 36, 11, 19) * S.root / 16); }
+    function tickPx() { return Math.max(textMin(), clamp(S.scale * 0.4, 9, 15) * S.root / 16); }
+
+    /* The margin round the grid, then the scale. In Quadrant I the axis numbers sit in
+       the margin, so bigger numbers need a wider one. */
+    function fit() {
+      var p = S.puzzle, span = p.max - p.min;
+      S.root = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+      S.edge = EDGE;
+      S.lo = p.min - EDGE; S.hi = p.max + EDGE;
+      if (!S.size) return;
+      S.scale = S.size / (S.hi - S.lo);
+      var room = tickPx() * 1.7;
+      if (p.min >= 0 && room > EDGE * S.scale && S.size > room * 3) {
+        S.edge = Math.min(3, room * span / (S.size - 2 * room));
+        S.lo = p.min - S.edge; S.hi = p.max + S.edge;
+        S.scale = S.size / (S.hi - S.lo);
+      }
+    }
 
     /* ── geometry that depends on the puzzle or the size ─────────────────── */
 
@@ -69,7 +91,8 @@
     function labelText(node) {
       return {
         name: node.short,
-        coords: S.showCoords ? '(' + P.fmtNum(node.x) + ', ' + P.fmtNum(node.y) + ')' : ''
+        // In large text a tag carries the name only; app.js lists the coordinates under the grid.
+        coords: S.showCoords && !S.large ? '(' + P.fmtNum(node.x) + ', ' + P.fmtNum(node.y) + ')' : ''
       };
     }
 
@@ -146,7 +169,7 @@
             if (cut && rectsOverlap(pad, { x: sx(cut.x) - 9, y: sy(cut.y) - 9, w: 18, h: 18 })) cost += 90;
           }
           // Prefer not to sit on the axis numbers (the strips under and left of the axes).
-          var tick = clamp(S.scale * 0.4, 9, 15), ax0 = sx(0), ay0 = sy(0);
+          var tick = tickPx(), ax0 = sx(0), ay0 = sy(0);
           if (rectsOverlap(rect, { x: 0, y: ay0 + 2, w: S.size, h: tick * 1.7 })) cost += 22;
           if (rectsOverlap(rect, { x: ax0 - tick * 2.4, y: 0, w: tick * 2.4 - 2, h: S.size })) cost += 22;
           if (!best || cost < best.cost) best = { cost: cost, rect: rect };
@@ -165,7 +188,7 @@
         canvas.width = Math.round(size * dpr);
         canvas.height = Math.round(size * dpr);
       }
-      if (S.puzzle) { S.scale = S.size / (S.hi - S.lo); layout(); }
+      if (S.puzzle) { fit(); layout(); }
     }
 
     /* ── effects ─────────────────────────────────────────────────────────── */
@@ -367,28 +390,46 @@
       }
       arrow(right, y0, 1, 0); arrow(x0, top, 0, -1);
       if (p.min < 0) { arrow(left, y0, -1, 0); arrow(x0, bottom, 0, 1); }
+    }
 
-      // Numbers: every unit when there is room, every second one when there is not.
+    /* The numbers along the axes: every unit when there is room, every second one when
+       there is not. Drawn after the walls. At the usual size a number never meets a wall;
+       with large text it can, so each number gets a dark edge that keeps it readable. */
+    function drawNumbers() {
+      var p = S.puzzle, k, x0 = sx(0), y0 = sy(0);
       var step = S.scale >= 30 ? 1 : 2;
-      var fs = clamp(S.scale * 0.4, 9, 15);
+      var fs = tickPx(), big = S.large || S.root !== 16, zero = true;
       ctx.font = 'bold ' + fs + 'px ' + MONO;
-      ctx.fillStyle = '#9aa3c7';
+      if (big) {                             // bigger numbers: as many as fit without touching
+        var wMin = ctx.measureText(P.fmtNum(p.min)).width, w0 = ctx.measureText('0').width;
+        var widest = Math.max(wMin, ctx.measureText(P.fmtNum(p.max)).width);
+        var need = Math.max(widest * 1.3, fs * 1.15);
+        // With four quadrants the first number down the y-axis must clear the row of
+        // numbers under the x-axis.
+        if (p.min < 0) need = Math.max(need, fs * 1.8);
+        step = S.scale >= need ? 1 : S.scale * 2 >= need ? 2 : S.scale * 4 >= need ? 4 : 5;
+        // The 0 at the origin goes when it would run into the first negative number.
+        if (p.min < 0) zero = step * S.scale - ctx.measureText(P.fmtNum(-step)).width / 2 - fs * 0.45 - w0 >= fs * 0.8;
+        ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, fs * 0.28); ctx.strokeStyle = '#090a1c';
+      }
+      function put(t, x, y) { if (big) ctx.strokeText(t, x, y); ctx.fillText(t, x, y); }
+      ctx.fillStyle = big ? '#c3cae6' : '#9aa3c7';
       ctx.textBaseline = 'middle';
       for (k = p.min; k <= p.max; k++) {
         if (k === 0 || k % step !== 0) continue;
         ctx.textAlign = 'center';
-        ctx.fillText(P.fmtNum(k), sx(k), y0 + fs * 0.95);
+        put(P.fmtNum(k), sx(k), y0 + fs * 0.95);
         ctx.textAlign = 'right';
-        ctx.fillText(P.fmtNum(k), x0 - fs * 0.45, sy(k));
+        put(P.fmtNum(k), x0 - fs * 0.45, sy(k));
       }
       ctx.textAlign = 'right';
-      ctx.fillText('0', x0 - fs * 0.45, y0 + fs * 0.95);
+      if (zero) put('0', x0 - fs * 0.45, y0 + fs * 0.95);
     }
 
     /* The x and y at the ends of the axes. Drawn after the walls, so a wall beside an
        axis never hides its name. */
     function drawAxisNames() {
-      var p = S.puzzle, ext = 0.48, a = clamp(S.scale * 0.2, 4, 8), fs = clamp(S.scale * 0.4, 9, 15);
+      var p = S.puzzle, ext = 0.48, a = clamp(S.scale * 0.2, 4, 8), fs = tickPx();
       var x0 = sx(0), y0 = sy(0), right = sx(p.max + ext), top = sy(p.max + ext);
       ctx.textBaseline = 'middle';
       ctx.font = 'italic 800 ' + (fs + 2) + 'px ' + SANS;
@@ -727,6 +768,7 @@
       if (S.shake > 0.3) ctx.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake);
       drawGrid();
       drawWalls();
+      drawNumbers();
       drawAxisNames();
       if (S.review >= 0) drawTriangle(S.review);
       drawSight();
@@ -794,11 +836,11 @@
       EDGE: EDGE,
       resize: resize,
       setPuzzle: function (p) {
-        S.puzzle = p; S.lo = p.min - EDGE; S.hi = p.max + EDGE;
+        S.puzzle = p;
         S.shot = null; S.lit = []; S.ghost = null; S.review = -1; S.won = false; S.charge = 0;
         S.particles = []; S.rings = []; S.mirrorGlow = {}; S.aim = null; S.active = 0;
         S.sight = []; S.cursor = null; S.hover = '';
-        if (S.size) S.scale = S.size / (S.hi - S.lo);
+        fit();
         placeMirrors(); layout(); resize();
       },
       setActive: function (i) { S.active = i; },
@@ -810,6 +852,11 @@
       fire: fire,
       busy: function () { return !!S.shot; },
       onPick: function (fn) { S.onPick = fn; },
+      /* Large text: nothing drawn on the grid is under 18 point. */
+      setLarge: function (on) { S.large = !!on; if (S.puzzle) { fit(); layout(); } },
+      /* How far past the grid the board reaches, in grid units (wider when the axis numbers are big). */
+      edge: function () { return S.edge; },
+      metrics: function () { return { label: fontPx(), tick: tickPx(), edge: S.edge, size: S.size, scale: S.scale }; },
       /* Version B. Sight lines: [{ ax, ay, bx, by, hit: {x, y} | null, color, preview }]. */
       setSight: function (segs) {
         var trying = segs && segs.length && segs[0].preview;

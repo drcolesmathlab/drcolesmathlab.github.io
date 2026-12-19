@@ -5,7 +5,7 @@
  * area (same-origin iframes):
  *   mathlab.slope-laser.progress   the level last played and each level's scores
  *   mathlab.slope-laser.progress-b the same for Version B's stages
- *   mathlab.slope-laser.settings   sound, motion, coordinates, keypad, open stages
+ *   mathlab.slope-laser.settings   sound, motion, coordinates, keypad, open stages, large text
  *
  * Storage can be missing or blocked (private windows, some school policies), so every
  * read and write is guarded and the game simply forgets when it has to.
@@ -51,7 +51,8 @@
       coords: s.coords !== false,
       motion: typeof s.motion === 'boolean' ? s.motion : null,
       keypad: typeof s.keypad === 'boolean' ? s.keypad : null,
-      unlock: s.unlock === true            // Version B: every stage open from the start
+      unlock: s.unlock === true,           // Version B: every stage open from the start
+      large: s.large === true              // large text: nothing under 18 point
     };
   }
 

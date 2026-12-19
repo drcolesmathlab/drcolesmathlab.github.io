@@ -26,6 +26,9 @@
       <button type="button" class="lvl" data-level="2" aria-pressed="false"><span class="lvl-n">Level 2</span><span class="lvl-d">2 mirrors</span></button>
       <button type="button" class="lvl" data-level="3" aria-pressed="false"><span class="lvl-n">Level 3</span><span class="lvl-d">3 mirrors</span></button>
     </div>
+    <!-- Large text: every word and number at least 18 point, on the grid as well. On the
+         start screen, not buried in Settings, for the student who needs it to read Settings. -->
+    <button type="button" class="btn large-btn" id="largeBtn" aria-pressed="false"><span class="large-aa" aria-hidden="true">A<b>A</b></span> Large text</button>
     <button type="button" class="btn" id="howBtn" aria-haspopup="dialog">How to play</button>
     <button type="button" class="btn" id="settingsBtn" aria-haspopup="dialog">Settings</button>
   </header>
@@ -51,6 +54,9 @@
             <span class="banner-sub" id="bannerSub"></span>
           </div>
         </div>
+        <!-- Large text only: the points and their coordinates as a list, since name tags
+             that big cannot also carry coordinates without covering the grid. -->
+        <ul class="points-list" id="pointsList" aria-label="Points on the grid" hidden></ul>
       </section>
 
       <!-- ============================ AIMING ============================== -->
@@ -211,6 +217,8 @@
       <button type="button" class="btn" data-close>Close</button>
     </div>
     <div class="toggles">
+      <label class="toggle"><input type="checkbox" id="setLarge" aria-describedby="largeNote"> <span>Large text</span></label>
+      <p class="hint tight" id="largeNote">Every word and number at least 18 point, on the grid too.</p>
       <label class="toggle"><input type="checkbox" id="setSound"> <span>Sound</span></label>
       <label class="toggle"><input type="checkbox" id="setMotion" aria-describedby="motionNote"> <span>Reduced motion</span></label>
       <p class="hint tight" id="motionNote">The beam appears all at once, with no sparks or shake.</p>

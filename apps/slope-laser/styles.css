@@ -58,6 +58,9 @@
 
   --radius: 12px;
   --tap: 40px;
+  /* The smallest any text may be. 0 normally; large-text mode raises it to 18 pt. Sizes
+     are in rem, so the device's own text-size setting scales everything too. */
+  --min-text: 0px;
 
   --sans: 'Nunito', 'Avenir Next', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
   --mono: 'Space Mono', 'SF Mono', Consolas, monospace;
@@ -77,7 +80,8 @@ body {
     var(--bg);
   background-attachment: fixed;
   color: var(--ink-soft);
-  font: 16px/1.45 var(--sans);
+  font: 1rem/1.45 var(--sans);
+  font-size: max(var(--min-text), 1rem);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
@@ -122,10 +126,10 @@ header.bar {
 }
 .title { margin-right: auto; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; }
 /* Wordmark split the way the site splits it: white "Dr. Cole's", cyan "Math Lab". */
-.wordmark { font-size: 13px; font-weight: 900; letter-spacing: .02em; color: var(--brand); }
+.wordmark { font-size: max(var(--min-text), 0.8125rem); font-weight: 900; letter-spacing: .02em; color: var(--brand); }
 .wordmark b { color: var(--ink); font-weight: 900; }
 .title h1 {
-  font-size: 24px; font-weight: 900; letter-spacing: -.01em; line-height: 1.2;
+  font-size: max(var(--min-text), 1.5rem); font-weight: 900; letter-spacing: -.01em; line-height: 1.2;
   background: linear-gradient(90deg, #00d4ff, #00ff7f 55%, #ffcc00);
   -webkit-background-clip: text; background-clip: text;
   -webkit-text-fill-color: transparent; color: #00d4ff;
@@ -138,7 +142,7 @@ header.bar {
   border: 1px solid var(--line-strong);
   border-radius: 9px;
   padding: 4px 14px;
-  font-size: 15px;
+  font-size: max(var(--min-text), 0.9375rem);
   font-weight: 800;
   color: var(--ink);
   transition: background .12s, border-color .12s, transform .08s;
@@ -154,7 +158,7 @@ html[data-mode="b"] [data-only="a"] { display: none !important; }
 .mode-tag {
   align-self: center; padding: 2px 9px; border-radius: 999px;
   border: 1px solid var(--line-strong); color: var(--ink-soft);
-  font-size: 12px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase;
+  font-size: max(var(--min-text), 0.75rem); font-weight: 900; letter-spacing: .06em; text-transform: uppercase;
 }
 .levels { display: flex; border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; }
 .lvl {
@@ -163,8 +167,8 @@ html[data-mode="b"] [data-only="a"] { display: none !important; }
   display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15;
 }
 .lvl + .lvl { border-left: 1px solid var(--line-strong); }
-.lvl-n { font-weight: 900; font-size: 15px; color: var(--ink); }
-.lvl-d { font-size: 12px; font-weight: 700; color: var(--ink-faint); }
+.lvl-n { font-weight: 900; font-size: max(var(--min-text), 0.9375rem); color: var(--ink); }
+.lvl-d { font-size: max(var(--min-text), 0.75rem); font-weight: 700; color: var(--ink-faint); }
 .lvl:hover { background: #1d1c3a; }
 .lvl[aria-pressed="true"] { background: var(--brand); }
 .lvl[aria-pressed="true"] .lvl-n,
@@ -190,8 +194,8 @@ html[data-mode="b"] [data-only="a"] { display: none !important; }
   background: var(--panel); border: 1px solid var(--line); border-radius: 999px;
   padding: 5px 11px;
 }
-.stat-k { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-faint); }
-.stat-v { font-family: var(--mono); font-weight: 700; font-size: 17px; color: var(--ink); }
+.stat-k { font-size: max(var(--min-text), 0.75rem); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-faint); }
+.stat-v { font-family: var(--mono); font-weight: 700; font-size: max(var(--min-text), 1.0625rem); color: var(--ink); }
 .hud .btn { margin-left: auto; }
 
 /* The board is as big a square as fits the column and the frame's height. */
@@ -225,11 +229,11 @@ html[data-mode="b"] [data-only="a"] { display: none !important; }
 .banner.low { top: auto; bottom: 14px; }
 .banner.win { border-color: var(--good); box-shadow: 0 0 34px rgba(0, 255, 127, .45); }
 .banner.miss { box-shadow: 0 0 24px rgba(255, 167, 51, .3); }
-.banner-main { font-size: clamp(22px, 4.4vw, 38px); font-weight: 900; letter-spacing: .02em; text-transform: uppercase; color: var(--ink); line-height: 1.1; }
+.banner-main { font-size: max(var(--min-text), clamp(1.375rem, 4.4vw, 2.375rem)); font-weight: 900; letter-spacing: .02em; text-transform: uppercase; color: var(--ink); line-height: 1.1; }
 .banner.win .banner-main { text-shadow: 0 0 18px rgba(0, 255, 127, .7); }
-.banner-sub { font-size: clamp(14px, 2vw, 18px); font-weight: 800; color: var(--ink-soft); white-space: normal; }
+.banner-sub { font-size: max(var(--min-text), clamp(0.875rem, 2vw, 1.125rem)); font-weight: 800; color: var(--ink-soft); white-space: normal; }
 .banner-sub:empty { display: none; }
-.banner-stars { font-size: clamp(26px, 5vw, 42px); line-height: 1; letter-spacing: .08em; }
+.banner-stars { font-size: max(var(--min-text), clamp(1.625rem, 5vw, 2.625rem)); line-height: 1; letter-spacing: .08em; }
 .star { display: inline-block; color: var(--ink-faint); }
 .star.on { color: var(--gold); text-shadow: 0 0 16px rgba(255, 204, 0, .75); }
 .banner .star.on { animation: star .45s cubic-bezier(.2, 1.7, .4, 1) both; }
@@ -242,28 +246,28 @@ html[data-mode="b"] [data-only="a"] { display: none !important; }
    AIMING  —  leg tabs, the formula card, Fire
    ========================================================================== */
 .aim { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.mission { font-size: 17px; font-weight: 700; color: var(--ink-soft); line-height: 1.3; }
+.mission { font-size: max(var(--min-text), 1.0625rem); font-weight: 700; color: var(--ink-soft); line-height: 1.3; }
 .mission b { color: var(--ink); font-weight: 900; }
-.lede { color: var(--ink-soft); font-size: 16px; }
-.hint { color: var(--ink-faint); font-size: 14px; }
+.lede { color: var(--ink-soft); font-size: max(var(--min-text), 1rem); }
+.hint { color: var(--ink-faint); font-size: max(var(--min-text), 0.875rem); }
 .hint b { color: var(--ink-soft); }
 .hint.tight { margin: -4px 0 8px 34px; }
 
 /* Version B: the mirrors the student places. One button each; the pressed one is the
    mirror the next grid point will move. */
 .tray { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.tray-h { font-size: 13px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-faint); }
+.tray-h { font-size: max(var(--min-text), 0.8125rem); font-weight: 900; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-faint); }
 .tray-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .tray .hint { flex-basis: 100%; }
 .mirror-btn { display: inline-flex; align-items: baseline; gap: 8px; }
 .mirror-n { font-weight: 900; }
-.mirror-at { font-family: var(--mono); font-weight: 700; font-size: .92em; color: var(--ink-soft); }
+.mirror-at { font-family: var(--mono); font-weight: 700; font-size: max(var(--min-text), .92em); color: var(--ink-soft); }
 .mirror-btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--on-brand); }
 .mirror-btn[aria-pressed="true"] .mirror-at { color: var(--on-brand); }
 /* Three mirrors: the list already says "Mirrors", so each button shows its letter. */
 .tray.many .mirror-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .chips[hidden] { display: none; }
-.chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; }
+.chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: 8px; }
 .chip {
   appearance: none; width: 100%; min-height: 76px;
   display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
@@ -279,10 +283,10 @@ html[data-mode="b"] [data-only="a"] { display: none !important; }
 .chip:hover { background: var(--panel-2); }
 .chip:active { transform: translateY(1px); }
 .chip[aria-pressed="true"] { border-color: var(--leg); background: var(--panel-2); box-shadow: 0 0 18px -6px var(--leg); }
-.chip-n { font-size: 12px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; color: var(--leg); }
-.chip-path { font-size: 15px; font-weight: 800; color: var(--ink); white-space: nowrap; }
+.chip-n { font-size: max(var(--min-text), 0.75rem); font-weight: 900; letter-spacing: .07em; text-transform: uppercase; color: var(--leg); }
+.chip-path { font-size: max(var(--min-text), 0.9375rem); font-weight: 800; color: var(--ink); white-space: nowrap; }
 .chip-state {
-  font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--ink-faint); white-space: nowrap;
+  font-family: var(--mono); font-size: max(var(--min-text), 0.8125rem); font-weight: 700; color: var(--ink-faint); white-space: nowrap;
   display: inline-flex; align-items: center; gap: .45em;
   min-height: 2.5em;                       /* a stacked fraction fits without the tab growing */
 }
@@ -302,10 +306,10 @@ html[data-mode="b"] [data-only="a"] { display: none !important; }
   display: flex; flex-direction: column; gap: 12px;
 }
 .card-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 14px; }
-.card h3 { font-size: 19px; font-weight: 900; color: var(--ink); line-height: 1.25; }
-.card.locked h3::after { content: '  \2713  locked in'; color: var(--good); font-size: 14px; white-space: nowrap; }
+.card h3 { font-size: max(var(--min-text), 1.1875rem); font-weight: 900; color: var(--ink); line-height: 1.25; }
+.card.locked h3::after { content: '  \2713  locked in'; color: var(--good); font-size: max(var(--min-text), 0.875rem); white-space: nowrap; }
 /* The formula itself, always in view as the thing being completed. */
-.f-ref { display: inline-flex; align-items: center; font-size: 15px; font-weight: 800; font-style: italic; color: var(--ink-soft); white-space: nowrap; }
+.f-ref { display: inline-flex; align-items: center; font-size: max(var(--min-text), 0.9375rem); font-weight: 800; font-style: italic; color: var(--ink-soft); white-space: nowrap; }
 .f-ref > span[aria-hidden] { display: inline-flex; align-items: center; gap: .35em; }
 .f-ref-frac { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.25; }
 .f-ref-frac span:first-child { border-bottom: 2px solid var(--ink-soft); padding: 0 .3em 1px; }
@@ -313,15 +317,15 @@ html[data-mode="b"] [data-only="a"] { display: none !important; }
 
 .points { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .pt { background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px; padding: 4px 10px 5px; }
-.pt dt { font-size: 14px; font-weight: 800; color: var(--ink-soft); line-height: 1.3; }
-.sub-xy { font-family: var(--mono); font-weight: 700; font-size: 13px; color: var(--ink-faint); margin-right: 3px; white-space: nowrap; }
-.pt dd { font-family: var(--mono); font-weight: 700; font-size: 21px; color: var(--ink); line-height: 1.2; }
+.pt dt { font-size: max(var(--min-text), 0.875rem); font-weight: 800; color: var(--ink-soft); line-height: 1.3; }
+.sub-xy { font-family: var(--mono); font-weight: 700; font-size: max(var(--min-text), 0.8125rem); color: var(--ink-faint); margin-right: 3px; white-space: nowrap; }
+.pt dd { font-family: var(--mono); font-weight: 700; font-size: max(var(--min-text), 1.3125rem); color: var(--ink); line-height: 1.2; }
 
 /* The formula as boxes. Each box keeps its label after it is filled in: y2 and y1
    above the bar, x2 and x1 below it. The answer wraps under on a narrow screen. */
 .formula {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 6px;
-  font-size: clamp(20px, 2.1vw, 26px);
+  font-size: max(var(--min-text), clamp(1.25rem, 2.1vw, 1.625rem));
   color: var(--ink);
 }
 /* Each part is as tall as the slope written as a fraction, so the card does not grow
@@ -337,7 +341,7 @@ html[data-mode="b"] [data-only="a"] { display: none !important; }
 .frac-row.bottom { align-items: flex-start; padding-top: .16em; }
 .frac-bar { align-self: stretch; height: 3px; border-radius: 2px; background: var(--ink); }
 .cell { display: inline-flex; flex-direction: column; align-items: center; }
-.cell-l { font-size: .58em; font-weight: 800; font-style: italic; color: var(--ink-faint); line-height: 1.35; }
+.cell-l { font-size: max(var(--min-text), .58em); font-weight: 800; font-style: italic; color: var(--ink-faint); line-height: 1.35; }
 /* Each substitution box sits in printed parentheses: a value goes into the formula
    as (3) or (-2), so a negative never runs into the minus sign beside it. */
 .sub-in { display: inline-flex; align-items: center; }
@@ -349,11 +353,11 @@ html[data-mode="b"] [data-only="a"] { display: none !important; }
 .undef-row {
   flex-basis: 100%;
   display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px;
-  font-size: 14px; font-weight: 700; color: var(--ink-faint);
+  font-size: max(var(--min-text), 0.875rem); font-weight: 700; color: var(--ink-faint);
 }
 .slope { display: inline-flex; flex-direction: column; align-items: stretch; gap: .16em; }
 .slope .frac-bar { align-self: stretch; }
-sub { font-size: .68em; font-style: normal; line-height: 0; }
+sub { font-size: max(var(--min-text), .68em); font-style: normal; line-height: 0; }
 
 .box {
   width: 2.45em; height: 1.72em;
@@ -368,15 +372,15 @@ sub { font-size: .68em; font-style: normal; line-height: 0; }
 }
 .box::placeholder { color: var(--ink-faint); font-family: var(--sans); font-style: italic; font-weight: 700; opacity: 1; }
 .box-slope { width: 3.9em; }             /* fits beside the formula at every size, so nothing wraps */
-.box-slope::placeholder { font-size: .7em; }
+.box-slope::placeholder { font-size: max(var(--min-text), .7em); }
 /* The word "undefined" is nine letters: smaller type in a box of the same size. */
-.box-slope.word { font-size: .68em; width: calc(3.9em / .68); height: calc(1.72em / .68); }
+.box-slope.word { font-size: max(var(--min-text), .62em); width: calc(3.9em / .62); height: calc(1.72em / .62); }
 .box:focus { outline: none; border-color: var(--leg); box-shadow: 0 0 0 3px color-mix(in srgb, var(--leg) 35%, transparent), 0 0 18px -2px var(--leg); }
 .box.mark { border-style: dashed; border-color: var(--gold); background: #231d05; animation: wobble .4s ease-in-out; }
 .box[readonly] { border-color: #2f7d5b; background: #071a13; color: var(--ink-soft); }
 /* Version B: a leg a wall cuts takes no numbers yet. Plain, not the green of "locked in". */
 .card.cut .box[readonly] { border-color: var(--line-strong); border-style: dashed; background: transparent; }
-.undef { font-size: 14px; padding: 2px 10px; min-height: 34px; }
+.undef { font-size: max(var(--min-text), 0.875rem); padding: 2px 10px; min-height: 34px; }
 @media (pointer: coarse) { .undef { min-height: 44px; } }
 .undef[aria-pressed="true"] { background: var(--leg); border-color: var(--leg); color: var(--on-brand); }
 @keyframes wobble { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
@@ -391,8 +395,8 @@ sub { font-size: .68em; font-style: normal; line-height: 0; }
 }
 .leg-msg.good { border-left-color: var(--good); }
 .leg-msg.warn { border-left-color: var(--gold); }
-.leg-msg-head { font-weight: 900; font-size: 17px; color: var(--ink); }
-.leg-msg-body { font-size: 16px; color: var(--ink-soft); }
+.leg-msg-head { font-weight: 900; font-size: max(var(--min-text), 1.0625rem); color: var(--ink); }
+.leg-msg-body { font-size: max(var(--min-text), 1rem); color: var(--ink-soft); }
 .leg-msg-body:has(.sfrac) { display: inline-flex; align-items: center; gap: .4em; }
 
 /* A stacked fraction: top over bottom with a bar. Used wherever a slope or a worked
@@ -405,7 +409,7 @@ sub { font-size: .68em; font-style: normal; line-height: 0; }
 .wline-m { font-family: var(--sans); font-weight: 900; }
 .wline-note { font-family: var(--sans); font-weight: 700; color: var(--ink-soft); }
 .work {
-  font-family: var(--mono); font-weight: 700; font-size: 16px; color: var(--ink);
+  font-family: var(--mono); font-weight: 700; font-size: max(var(--min-text), 1rem); color: var(--ink);
   background: var(--well); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px;
 }
 @keyframes slide { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
@@ -437,7 +441,7 @@ sub { font-size: .68em; font-style: normal; line-height: 0; }
   border: 2px solid var(--line-strong);
   background: var(--panel-2);
   color: var(--ink-soft);
-  font-size: 22px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase;
+  font-size: max(var(--min-text), 1.375rem); font-weight: 900; letter-spacing: .08em; text-transform: uppercase;
   transition: background .15s, border-color .15s, transform .08s, box-shadow .15s;
 }
 .fire:active { transform: translateY(2px) scale(.99); }
@@ -460,7 +464,7 @@ sub { font-size: .68em; font-style: normal; line-height: 0; }
 .pip { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--ink-faint); }
 .pip.on { background: var(--leg); border-color: var(--leg); box-shadow: 0 0 9px var(--leg); }
 .fire.ready .pip, .fire.ready .pip.on { background: var(--on-brand); border-color: var(--on-brand); box-shadow: none; }
-.fire-hint { font-size: 15px; font-weight: 700; color: var(--ink-faint); text-align: center; }
+.fire-hint { font-size: max(var(--min-text), 0.9375rem); font-weight: 700; color: var(--ink-faint); text-align: center; }
 
 /* ============================================================================
    RESULT
@@ -475,8 +479,8 @@ sub { font-size: .68em; font-style: normal; line-height: 0; }
   animation: slide .3s ease-out;
 }
 .result-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
-.result h3 { font-size: 24px; font-weight: 900; color: var(--ink); }
-.result-stars { font-size: 34px; line-height: 1; letter-spacing: .1em; }
+.result h3 { font-size: max(var(--min-text), 1.5rem); font-weight: 900; color: var(--ink); }
+.result-stars { font-size: max(var(--min-text), 2.125rem); line-height: 1; letter-spacing: .1em; }
 @media (min-width: 880px) {
   .result .fire-row { padding-bottom: 0; background: linear-gradient(rgba(12, 11, 29, 0), var(--panel) 26%); }
 }
@@ -487,9 +491,9 @@ sub { font-size: .68em; font-style: normal; line-height: 0; }
   border-radius: 9px; padding: 7px 11px 8px;
 }
 .worked li.on { border-color: var(--leg); }
-.worked-h { font-size: 14px; font-weight: 800; color: var(--ink-soft); }
-.worked-m { font-family: var(--mono); font-weight: 700; font-size: 17px; color: var(--ink); }
-.worked-slip { font-size: 14px; color: var(--gold); }
+.worked-h { font-size: max(var(--min-text), 0.875rem); font-weight: 800; color: var(--ink-soft); }
+.worked-m { font-family: var(--mono); font-weight: 700; font-size: max(var(--min-text), 1.0625rem); color: var(--ink); }
+.worked-slip { font-size: max(var(--min-text), 0.875rem); color: var(--gold); }
 
 /* ============================================================================
    NUMBER PAD
@@ -498,14 +502,14 @@ sub { font-size: .68em; font-style: normal; line-height: 0; }
 .key {
   appearance: none; min-height: 48px;
   background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: 10px;
-  font: 700 20px var(--mono); color: var(--ink);
+  font: 700 1.25rem var(--mono); font-size: max(var(--min-text), 1.25rem); color: var(--ink);
   touch-action: manipulation;
   transition: background .1s, transform .06s;
 }
 .key:hover { background: #1d1c3a; }
 .key:active { transform: scale(.95); background: var(--brand); color: var(--on-brand); }
 .key[aria-disabled="true"] { opacity: .45; }
-.key-back, .key-undefined, .key-next { grid-column: span 2; font-family: var(--sans); font-weight: 900; font-size: 16px; }
+.key-back, .key-undefined, .key-next { grid-column: span 2; font-family: var(--sans); font-weight: 900; font-size: max(var(--min-text), 1rem); }
 .key-next { background: #10283a; border-color: var(--brand); }
 
 /* ============================================================================
@@ -523,20 +527,20 @@ sub { font-size: .68em; font-style: normal; line-height: 0; }
 }
 .dlg::backdrop { background: rgba(0, 0, 0, .8); }
 .dlg-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-.dlg-head h2 { margin: 0 auto 0 0; font-size: 22px; font-weight: 900; color: var(--ink); }
+.dlg-head h2 { margin: 0 auto 0 0; font-size: max(var(--min-text), 1.375rem); font-weight: 900; color: var(--ink); }
 .how { display: flex; flex-direction: column; gap: 10px; counter-reset: how; margin-bottom: 12px; }
 .how li { counter-increment: how; position: relative; padding-left: 40px; }
 .how li::before {
   content: counter(how); position: absolute; left: 0; top: 0;
-  width: 28px; height: 28px; border-radius: 50%;
+  width: 1.75rem; height: 1.75rem; border-radius: 50%;
   background: var(--brand); color: var(--on-brand);
-  font: 700 16px/28px var(--mono); text-align: center;
+  font: 700 1rem/1.75rem var(--mono); text-align: center;
 }
 .how b { color: var(--ink); }
 .how-formula {
   display: block; margin: 6px 0; padding: 6px 10px;
   background: var(--well); border: 1px solid var(--line); border-radius: 8px;
-  font: 700 18px var(--mono); color: var(--ink);
+  font: 700 1.125rem var(--mono); font-size: max(var(--min-text), 1.125rem); color: var(--ink);
 }
 .toggles { display: grid; gap: 4px; margin: 4px 0 10px; }
 .toggle { display: flex; align-items: center; gap: 12px; min-height: var(--tap); font-weight: 800; color: var(--ink); cursor: pointer; }
@@ -546,11 +550,11 @@ sub { font-size: .68em; font-style: normal; line-height: 0; }
    BIG SCREENS  —  a projector or classroom board: larger type, same layout
    ========================================================================== */
 @media (min-width: 1100px) and (min-height: 700px) {
-  body { font-size: 17px; }
-  .card h3 { font-size: 21px; }
-  .f-ref { font-size: 17px; }
-  .pt dd { font-size: 24px; }
-  .leg-msg-body { font-size: 17px; }
+  body { font-size: max(var(--min-text), 1.0625rem); }
+  .card h3 { font-size: max(var(--min-text), 1.3125rem); }
+  .f-ref { font-size: max(var(--min-text), 1.0625rem); }
+  .pt dd { font-size: max(var(--min-text), 1.5rem); }
+  .leg-msg-body { font-size: max(var(--min-text), 1.0625rem); }
 }
 
 /* A short frame (a Chromebook is 768px tall, so the embed is about 645px): keep the
@@ -563,30 +567,123 @@ sub { font-size: .68em; font-style: normal; line-height: 0; }
   .card { padding: 10px 14px 12px; gap: 9px; }
   /* "undefined" goes beside the formula here, centred on the same line, so a miss
      message still fits above the Fire button. Its lead-in sentence is spoken only. */
-  .formula { font-size: 22px; flex-wrap: nowrap; }
+  .formula { font-size: max(var(--min-text), 1.375rem); }
   .undef-row { flex-basis: auto; margin-left: auto; }
   .undef-ask { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* Version B: once the mirrors are down, the "how to move one" hint is spoken only.
      It comes back on screen while a mirror is being placed or moved. */
   .tray.idle .hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .mirror-btn { padding: 4px 11px; }
-  .undef { font-size: 13px; padding: 2px 6px; }
+  .undef { font-size: max(var(--min-text), 0.8125rem); padding: 2px 6px; }
   .board-wrap { width: min(100%, max(280px, calc(100vh - 132px))); }
 }
 
 /* A phone: tighter chrome so the grid keeps its width. */
 @media (max-width: 520px) {
   .app { padding: 8px 10px 20px; }
-  .title h1 { font-size: 21px; }
-  .levels { order: 3; width: 100%; }
-  .chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .lvl { flex: 1; }
+  .title h1 { font-size: max(var(--min-text), 1.3125rem); }
+  /* Two leg tabs and all the level buttons to a row at the usual text size; fewer, by
+     wrapping, when the device's text size is turned up. */
+  .levels { order: 3; width: 100%; flex-wrap: wrap; }
+  .chips { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); }
+  .lvl { flex: 1 1 4.6rem; box-shadow: 0 -1px 0 var(--line-strong); }
   .stat { padding: 4px 10px; }
-  .stat-k { font-size: 11px; }
+  .stat-k { font-size: max(var(--min-text), 0.6875rem); }
   .card { padding: 12px 12px 14px; }
-  .formula { font-size: 19px; }
+  .formula { font-size: max(var(--min-text), 1.1875rem); }
   .board-wrap { width: min(100%, max(280px, calc(100vh - 120px))); }
 }
+
+/* ============================================================================
+   LARGE TEXT  —  html.large, from the "Large text" button on the start screen
+   Nothing is under 18 point (1.5rem, 24px at the usual root size): --min-text is the
+   floor every font-size above is written against, so this block is mostly about
+   making room. One column below 1200px, because two columns of text that size do not
+   fit side by side; the grid's own text is sized in board.js.
+   ========================================================================== */
+html.large { --min-text: 1.5rem; --tap: 3.25rem; }
+html.large body { line-height: 1.35; }
+html.large kbd { font: inherit; font-family: var(--mono); font-weight: 700; }
+html.large .app { gap: 16px; }
+
+.large-btn { display: inline-flex; align-items: baseline; gap: 8px; min-height: max(var(--tap), 44px); }
+.large-aa { font-weight: 900; letter-spacing: .02em; }
+.large-aa b { font-size: 1.35em; font-weight: 900; }
+.large-btn[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+
+/* The points and their coordinates, under the grid (large text only). */
+.points-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.points-item {
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: 10px; padding: 4px 12px;
+  font-size: max(var(--min-text), 1rem); color: var(--ink); white-space: nowrap;
+}
+.points-name { font-weight: 800; }
+.points-at { font-family: var(--mono); font-weight: 700; }
+
+html.large header.bar { gap: 10px; }
+html.large .title { flex-basis: 100%; }
+html.large .title h1 { font-size: max(var(--min-text), 2rem); }
+html.large .levels { order: 3; width: 100%; flex-wrap: wrap; gap: 8px; border: 0; border-radius: 0; overflow: visible; }
+html.large .lvl { flex: 1 1 9rem; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 10px; }
+html.large .hud { gap: 8px; }
+html.large .stat { padding: 4px 14px; }
+
+html.large .play { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+html.large .board-wrap { width: min(100%, max(300px, calc(100vh - 2rem))); }
+@media (min-width: 1200px) {
+  html.large .app { max-width: 1560px; }
+  html.large .play { grid-template-columns: minmax(0, 1fr) minmax(560px, 660px); }
+  html.large .board-wrap { width: min(100%, max(300px, calc(100vh - 13rem))); }
+}
+
+html.large .aim { gap: 14px; }
+html.large .aim > .keypad { order: 1; }
+html.large .aim > .fire-row { order: 2; position: static; padding: 0; margin-top: 0; background: none; }
+html.large .aim > .result { order: 3; }
+html.large .tray.idle .hint,
+html.large .undef-ask { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+html.large .chips { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+html.large .chip { min-height: 0; padding: 8px 12px 10px 18px; }
+html.large .chip-path, html.large .chip-state { white-space: normal; }
+html.large .chip-state { flex-wrap: wrap; }
+html.large .card { padding: 16px; gap: 14px; }
+html.large .card.locked h3::after { white-space: normal; }
+html.large .points { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+html.large .hint.tight { margin: 0 0 10px 0; }
+
+/* The formula: digits at the floor size, labels and subscripts no smaller. The answer
+   drops to a second line on a narrow screen; on one line or two, its bar stays level
+   with its own equals sign. */
+html.large .formula { font-size: var(--min-text); flex-wrap: wrap; gap: 10px 8px; }
+@media (max-width: 520px) {
+  /* A phone with the device's text size turned up as well: the boxes stop growing at
+     18 point so the formula still fits across the screen. */
+  html.large .formula { font-size: min(var(--min-text), max(24px, 6.4vw)); }
+  html.large .box-slope.word { font-size: min(var(--min-text), max(24px, 6.4vw)); }
+}
+html.large .undef-row { flex-basis: 100%; margin-left: 0; }
+/* A subscript at the floor size only reads as a subscript beside a bigger letter. */
+html.large .cell-l, html.large .f-ref, html.large .sub-xy, html.large .how-formula { font-size: calc(var(--min-text) * 1.36); }
+html.large .cell-l { line-height: 1.15; }
+html.large sub { font-size: max(var(--min-text), .74em); line-height: 1; }
+html.large .box-slope { width: 4.4em; }
+html.large .box-slope.word { font-family: var(--sans); font-weight: 800; font-size: var(--min-text); width: 5.8em; height: 1.72em; }
+html.large .undef { padding: 4px 14px; }
+
+html.large .fire { min-height: 4.5rem; }
+html.large .worked li { padding: 10px 14px; }
+
+html.large .keypad { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+html.large .key { min-height: 3.5rem; }
+html.large .key-back { grid-column: span 1; }
+html.large .key-next { grid-column: span 2; }
+html.large .key-undefined { grid-column: span 3; order: 1; }
+
+html.large .dlg { width: min(900px, calc(100vw - 20px)); padding: 18px 20px 20px; }
+html.large .how li { padding-left: 3.1rem; }
+html.large .how li::before { width: 2.25rem; height: 2.25rem; font: 700 1.5rem/2.25rem var(--mono); }
+html.large .toggle input { width: 1.75rem; height: 1.75rem; flex: none; }
+html.large .banner { padding: 10px 16px 12px; }
 
 /* ============================================================================
    REDUCED MOTION  —  from Settings, which starts from the system's preference.

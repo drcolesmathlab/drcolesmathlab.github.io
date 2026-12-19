@@ -447,6 +447,17 @@ Then, manually:
   the game shows one back. No standards code is cited on
   its page until Dr. Cole confirms one. Its OG card was rendered the same way as Scientific
   Notation Explorer's: Playwright's Chromium with the repo's Nunito injected.
+- **Slope Laser has a large-text mode** (added 2026-12-19 for a student who needs 18 point
+  type at the least). The **Large text** button in the header, and the same switch in
+  Settings, puts `large` on `<html>`; the choice is kept in `mathlab.slope-laser.settings`
+  and both versions share it. The rule it keeps: no text under 24 CSS px anywhere, the
+  grid included. How: every `font-size` in `styles.css` is written
+  `max(var(--min-text), <size in rem>)`, and `--min-text` is `0px` normally and `1.5rem`
+  under `html.large`, so write any new size the same way and it is covered. Sizes are in
+  rem so the device's own text size scales them too. Text on the canvas goes through
+  `fontPx()` and `tickPx()` in `src/board.js`, which hold the same floor; the tags on the
+  grid drop their coordinates in this mode and `#pointsList` under the grid lists them
+  instead. The layout rules for the mode are one block in `styles.css` headed LARGE TEXT.
 - **Slope Laser has a Version B in the same files** (added 2026-12-19, not linked from the
   site yet): `apps/slope-laser/index.html?mode=b`. Version A is the game as it was and is
   the default. Version B is a run of four stages: a straight shot with no mirror, then a
