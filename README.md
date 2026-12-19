@@ -479,6 +479,14 @@ Then, manually:
   frame is too short, so the page sends phones to "Open full screen"), or with large text
   on, where 18 point type cannot share a screen with a grid. When changing the layout, add
   nothing above or below the grid without checking a phone.
+- **Slope Laser's desktop layout gives the grid the height** (asked for on 2026-12-19).
+  On a wide screen `fitScreen()` puts `wide` on `<html>`: the grid starts right under the
+  header and is as tall as the window allows (up to 960 px), its column is no wider than
+  the grid, the formula column takes the width that leaves (470 to 640 px, `--aim-w`), and
+  the pair sits in the middle of the window. The score row (`#hud`) is moved by the script
+  under Fire, so it costs the grid nothing; where the width is what limits the grid (the
+  site's 1034 px frame) it stays above the grid instead. On a monitor from 1500 by 880 the
+  formula, tabs and Fire are larger. The rules are the `html.wide` blocks in `styles.css`.
 - **Slope Laser has a large-text mode** (added 2026-12-19 for a student who needs 18 point
   type at the least). The **Large text** button in the header, and the same switch in
   Settings, puts `large` on `<html>`; the choice is kept in `mathlab.slope-laser.settings`

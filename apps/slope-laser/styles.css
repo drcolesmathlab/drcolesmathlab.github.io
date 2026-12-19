@@ -844,6 +844,49 @@ sub { font-size: max(var(--min-text), .68em); font-style: normal; line-height: 0
   html:not(.pad-on):not(.large) .undef { padding: 1px 12px; font-size: 0.8125rem; }
 }
 
+/* A wide screen (html.wide, set by fitScreen in app.js; asked for on 2026-12-19): the
+   grid starts right under the header and is as tall as the window allows, its column is
+   no wider than the grid, the formula column takes the width that leaves (--aim-w, up to
+   640px) and the pair sits in the middle. The score row is moved under Fire by the
+   script and rests on the grid's bottom edge. */
+@media (min-width: 880px) {
+  html.wide .app { max-width: 1680px; }
+  html.wide .play { grid-template-columns: auto minmax(0, var(--aim-w, 470px)); justify-content: center; align-items: stretch; }
+  html.wide .board-wrap { width: var(--fit, max(280px, min(calc(100vh - 110px), calc(100vw - 500px)))); margin: 0; }
+  html.wide .aim .hud { margin-top: auto; padding-top: 2px; }
+  /* In the wider column the formula sits in the middle, "undefined" right beside it. */
+  html.wide .formula { justify-content: center; }
+  html.wide .undef-row { margin-left: 0; justify-content: center; }
+}
+@media (min-width: 880px) and (max-height: 720px) {
+  html.wide.roomy .formula { font-size: 1.5rem; }
+  html.wide .undef-row { margin-left: 6px; }
+  html.wide .aim { gap: 8px; }
+  /* The score row, under Fire, as low as it can be. */
+  html.wide .aim .hud { gap: 4px 6px; padding-top: 0; }
+  html.wide .aim .stat { padding: 1px 9px; }
+  html.wide .aim .stat-v { font-size: 0.9375rem; }
+  html.wide .aim .hud .btn { min-height: 32px; padding: 2px 12px; font-size: 0.875rem; }
+}
+/* A big monitor: the formula and what is around it grow with the room. */
+@media (min-width: 1500px) and (min-height: 880px) {
+  html.wide .aim { gap: 16px; }
+  html.wide .mission { font-size: 1.25rem; }
+  html.wide .chip-path { font-size: 1.125rem; }
+  html.wide .chip-state { font-size: 0.9375rem; }
+  html.wide .card { padding: 18px 20px 20px; gap: 14px; }
+  html.wide .card-head h3 { font-size: 1.4375rem; }
+  html.wide .pt dt { font-size: 1rem; }
+  html.wide .pt dd { font-size: 1.5625rem; }
+  html.wide .formula { font-size: 2rem; }
+  html.wide .undef-row, html.wide .undef { font-size: 1rem; }
+  html.wide .leg-msg-head { font-size: 1.1875rem; }
+  html.wide .leg-msg-body { font-size: 1.0625rem; }
+  html.wide .fire { min-height: 72px; font-size: 1.5rem; }
+  html.wide .stat-k { font-size: 0.8125rem; }
+  html.wide .stat-v { font-size: 1.1875rem; }
+}
+
 /* ── the measuring level: rise over run, filled in by dragging on the grid ── */
 .card.measuring .points, .card.measuring #formula, .card.measuring .f-ref,
 .card.measuring #slopeHelp, .card.measuring #pointsNote { display: none; }

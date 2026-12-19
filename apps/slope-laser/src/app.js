@@ -585,6 +585,8 @@
      grid whatever height is left, as a square. If that would be too small to use, the
      grid keeps a least size and the page scrolls after all. */
   var fitQueued = false, MIN_GRID = 200;
+  var MAX_GRID = 960, AIM_MIN = 470, AIM_MAX = 640, HUD_ROW = 54;   // the wide layout: grid, then the formula column
+  var wideQuery = window.matchMedia ? window.matchMedia('(min-width: 880px)') : null;
   function scheduleFit() {
     if (fitQueued) return;
     fitQueued = true;
@@ -596,6 +598,35 @@
     var sr = stage.getBoundingClientRect(), ar = aim.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
     var stacked = ar.top >= sr.bottom - 2;
     root.classList.toggle('stacked', stacked);
+    // A wide screen (a laptop, a desktop, the site's frame): the grid starts right under
+    // the header and is as tall as the window allows, the score row sits under Fire, and
+    // the formula column takes the width the grid leaves, up to AIM_MAX.
+    var wide = !stacked && !settings.large && !!(wideQuery && wideQuery.matches);
+    var hud = $('hud'), play = stage.parentNode;
+    root.classList.toggle('wide', wide);
+    if (wide) {
+      var padB = parseFloat(window.getComputedStyle(app).paddingBottom) || 0;
+      var playW = Math.floor(play.clientWidth), colGap = parseFloat(window.getComputedStyle(play).columnGap) || 0;
+      var top = play.getBoundingClientRect().top + window.pageYOffset;
+      var tall = Math.floor(window.innerHeight - top - padB);          // the most a grid could have
+      var across = playW - colGap - AIM_MIN;                           // and the most the width allows
+      // Where the width is what limits the grid, the score row fits above it at no cost.
+      // Otherwise it goes under Fire and the grid has the whole height.
+      var hudUp = tall - across >= HUD_ROW - 24;                       // or nearly none
+      if (hudUp !== (hud.parentNode === stage)) { if (hudUp) stage.insertBefore(hud, wrap); else aim.appendChild(hud); }
+      var wsize = Math.max(MIN_GRID, Math.min(tall - (hudUp ? HUD_ROW : 0), across, MAX_GRID));
+      var aimW = Math.max(AIM_MIN, Math.min(AIM_MAX, playW - colGap - wsize));
+      root.classList.toggle('roomy', aimW >= 560);
+      root.classList.toggle('fits', tall >= MIN_GRID);
+      if (play.style.getPropertyValue('--aim-w') !== aimW + 'px') play.style.setProperty('--aim-w', aimW + 'px');
+      if (wrap.style.getPropertyValue('--fit') !== wsize + 'px') wrap.style.setProperty('--fit', wsize + 'px');
+      return;
+    }
+    if (hud.parentNode !== stage) {          // back above the grid
+      stage.insertBefore(hud, wrap);
+      play.style.removeProperty('--aim-w'); root.classList.remove('roomy');
+      sr = stage.getBoundingClientRect(); ar = aim.getBoundingClientRect(); wr = wrap.getBoundingClientRect();
+    }
     aim.style.setProperty('--fire-h', ($('fireRow').hidden ? 0 : $('fireRow').offsetHeight) + 'px');
     var vh = window.innerHeight, colW = Math.floor(stage.clientWidth);
     var cs = window.getComputedStyle(app), gap = parseFloat(window.getComputedStyle(aim.parentNode).rowGap) || 0;
