@@ -510,8 +510,17 @@ Then, manually:
   "Version B" in each file: walls, sight lines, the fewest-mirrors search and the stage
   generator in `src/puzzle.js`; walls, dotted sight lines and the placing cursor in
   `src/board.js`; the mirror list, placing, moving and stage unlocks in `src/app.js`. Its
-  scores are kept apart in `mathlab.slope-laser.progress-b`. Its puzzles promise three
-  things, which the test checks on every generated puzzle: it cannot be done with fewer
-  mirrors than the stage says, it cannot be done with flat and straight-up legs alone, and
-  at least one answer exists (two-mirror and three-mirror puzzles have at least a dozen).
+  scores are kept apart in `mathlab.slope-laser.progress-b`. Its puzzles promise, and the
+  test checks on every generated puzzle: it cannot be done with fewer mirrors than the
+  stage says; it has plenty of answers (ten mirror spots at the least with one mirror, a
+  dozen layouts with two or three); and the walls ask for slanted legs. That last one was
+  asked for on 2026-12-19 in place of any rule about which legs a student may use: no
+  answer to any puzzle has more than one flat or straight-up leg, and in most puzzles
+  (about 70% with one mirror, 65% with two, 45% with three) no answer has even one. How:
+  `barriers()` lays long walls across the grid, some reaching from one edge and some edge
+  to edge with a window in them; `craft()` then tries places for the laser and target and
+  keeps one where `layouts()`, which counts every answer by how many of its legs are flat
+  or straight up, says the lazy answers are not there. The share is set by
+  `P_ALL_SLANTED` and `MAX_EASY_LEGS` in `src/puzzle.js`. A new three-mirror puzzle takes
+  about 70 ms to make on a laptop, at worst a few hundred.
   The intent is for the two to become one game later, with Version B as a challenge mode.

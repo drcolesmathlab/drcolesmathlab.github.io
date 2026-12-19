@@ -503,7 +503,8 @@
   /*
    * Version B is the same game with one more job for the student. It starts with no
    * mirrors at all (aim straight at the target), then a wall blocks the straight shot
-   * and the student decides where a mirror goes, then two mirrors, then three.
+   * and the student decides where a mirror goes, then two mirrors, then three. The walls
+   * are laid so that slanted legs are what works (see "walls that ask for slanted legs").
    *
    * A wall is a bar lying between two grid lines, so no grid point is ever inside one:
    *   { dir: 'v', at: 4.5, from: 2, to: 7 }   stands between x = 4 and x = 5, y from 2 to 7
@@ -526,8 +527,15 @@
   var UNLOCK_HITS = 2;       // hits on a stage that open the next one
   var WALL_T = 0.16;         // half a wall's thickness
   var WALL_CAP = 0.3;        // how far a wall reaches past its end rows
-  var MAX_WALLS = { 0: 0, 1: 0, 2: 3, 3: 3, 4: 4 };
+  var MAX_WALLS = { 0: 0, 1: 0, 2: 2, 3: 6, 4: 8 };   // pieces: a wall with a window in it is two
   var MIN_ANSWERS = 12;      // a puzzle has at least this many different mirror layouts that work
+  var P_WINDOW = 0.5;        // a long wall is, this often, edge to edge with a window in it
+  var ENDS_TRIES = 30;       // places tried for the laser and target on one layout of walls
+  var MIN_ANSWERS_B = { 1: 10, 2: 12, 3: 12 };  // by mirrors: layouts that work, at the least
+  var MIN_SLANTED_B = { 1: 8, 2: 6, 3: 6 };     // and how many of those have every leg slanted
+  var MAX_EASY_LEGS = 1;     // no answer to any puzzle has more flat or straight-up legs than this
+  var P_ALL_SLANTED = { 1: 0.7, 2: 0.65, 3: 0.7 };   // by mirrors: how often it sets out to make one with none at all
+  var HARD_TRIES = { 1: 60, 2: 16, 3: 12 };          // and how long it tries before settling for one (keeps a new puzzle quick)
   var EPS = 1e-9;
 
   /* Known-good puzzles, used only if generation fails (the tests check it does not). */
@@ -536,7 +544,7 @@
     1: { path: [[2, 2], [8, 6]], walls: [] },
     2: { path: [[1, 2], [4, 8], [9, 3]], walls: [['v', 5.5, 0, 5]] },
     3: { path: [[-2, 4], [0, 7], [4, -8], [6, 2]], walls: [['v', 0.5, -8, 4], ['v', 3.5, -5, 8]] },
-    4: { path: [[0, -7], [-8, -5], [5, 1], [-8, 6], [8, 7]], walls: [['h', -3.5, -4, 8], ['h', 0.5, -8, 3], ['h', 5.5, -3, 8]] }
+    4: { path: [[7, -3], [1, -8], [-3, 8], [-6, -8], [-8, 2]], walls: [['v', -5.5, -3, 8], ['v', -2.5, -8, 5], ['v', 1.5, -6, 8]] }
   };
 
   function stage(id) {
@@ -553,13 +561,15 @@
   /* Where along a–b (0 to 1) the segment first meets rectangle r grown by `grow`, or -1.
      Touching counts as meeting. */
   function segEnter(ax, ay, bx, by, r, grow) {
-    var dx = bx - ax, dy = by - ay, t0 = 0, t1 = 1;
-    var p = [-dx, dx, -dy, dy];
-    var q = [ax - (r.x0 - grow), (r.x1 + grow) - ax, ay - (r.y0 - grow), (r.y1 + grow) - ay];
+    var dx = bx - ax, dy = by - ay, t0 = 0, t1 = 1, pi, qi, t;
     for (var i = 0; i < 4; i++) {
-      if (p[i] === 0) { if (q[i] < 0) return -1; continue; }
-      var t = q[i] / p[i];
-      if (p[i] < 0) { if (t > t1) return -1; if (t > t0) t0 = t; }
+      if (i === 0) { pi = -dx; qi = ax - (r.x0 - grow); }
+      else if (i === 1) { pi = dx; qi = (r.x1 + grow) - ax; }
+      else if (i === 2) { pi = -dy; qi = ay - (r.y0 - grow); }
+      else { pi = dy; qi = (r.y1 + grow) - ay; }
+      if (pi === 0) { if (qi < 0) return -1; continue; }
+      t = qi / pi;
+      if (pi < 0) { if (t > t1) return -1; if (t > t0) t0 = t; }
       else { if (t < t0) return -1; if (t < t1) t1 = t; }
     }
     return t0;
@@ -673,37 +683,164 @@
     return total;
   }
 
-  function rectsNear(a, b, gap) {
-    return a.x0 - gap < b.x1 && b.x0 - gap < a.x1 && a.y0 - gap < b.y1 && b.y0 - gap < a.y1;
+  /* ── Version B: walls that ask for slanted legs ────────────────────────────
+     Asked for on 2026-12-19: no rule against flat and straight-up legs; the obstacles
+     themselves should mean a slanted leg is what works, most of the time. So the
+     generator counts, for a layout of walls, every way of doing it, sorted by how many
+     of its legs are flat or straight up, and keeps the layouts where the lazy ways are
+     not there. */
+
+  /* Sight between every pair of grid points, for one set of walls: see[i * N + j] is 1
+     when a beam gets from point i to point j. Point i is (min + i div n, min + i mod n). */
+  function sightMap(L, walls) {
+    var n = L.max - L.min + 1, N = n * n, see = new Uint8Array(N * N);
+    for (var i = 0; i < N; i++) {
+      var ax = L.min + Math.floor(i / n), ay = L.min + i % n;
+      for (var j = i + 1; j < N; j++) {
+        var bx = L.min + Math.floor(j / n), by = L.min + j % n, clear = true;
+        for (var k = 0; k < walls.length && clear; k++) if (segEnter(ax, ay, bx, by, walls[k], EPS) >= 0) clear = false;
+        if (clear) { see[i * N + j] = 1; see[j * N + i] = 1; }
+      }
+    }
+    return see;
   }
 
-  /* A wall across one leg of `path` that leaves every leg of `keep` well clear. */
-  function wallAcross(L, path, keep, walls, rng) {
-    for (var tries = 0; tries < 40; tries++) {
-      var k = randInt(rng, 0, path.length - 2), a = path[k], b = path[k + 1];
-      var dx = b.x - a.x, dy = b.y - a.y;
-      var dir = Math.abs(dx) > Math.abs(dy) ? 'v' : Math.abs(dx) < Math.abs(dy) ? 'h' : (rng() < 0.5 ? 'v' : 'h');
-      var span = dir === 'v' ? Math.abs(dx) : Math.abs(dy);
-      if (!span) continue;
-      // The grid gap it stands in, and where the leg crosses that gap.
-      var lo = dir === 'v' ? Math.min(a.x, b.x) : Math.min(a.y, b.y);
-      var at = lo + randInt(rng, 0, span - 1) + 0.5;
-      if (at === -0.5) continue;                           // that gap holds an axis's numbers
-      var cross = dir === 'v' ? a.y + dy * (at - a.x) / dx : a.x + dx * (at - a.y) / dy;
-      var len = randInt(rng, 2, Math.max(3, Math.round((L.max - L.min) * 0.45)));
-      var from = Math.round(cross) - randInt(rng, 0, len), to = from + len;
-      if (rng() < 0.25) { if (rng() < 0.5) from = L.min; else to = L.max; }   // some walls run to the edge
-      from = Math.max(L.min, from); to = Math.min(L.max, to);
-      if (to - from < 2) continue;
-      var w = wall(dir, at, from, to), i, bad = false;
-      if (segEnter(a.x, a.y, b.x, b.y, w, EPS) < 0) continue;
-      for (i = 0; i < keep.length - 1 && !bad; i++) {
-        if (segEnter(keep[i].x, keep[i].y, keep[i + 1].x, keep[i + 1].y, w, 0.45) >= 0) bad = true;
+  /*
+   * Every way from a to b with exactly `mirrors` mirrors, counted by how many of its
+   * legs are flat or straight up: ways[k] is the number of ways with k such legs.
+   *   { fewer: true }            fewer mirrors would do
+   *   { ways, total, most, path }   most = the largest k with a way; path(k) = one way
+   * Like answers(), it counts a way that uses one grid point for two mirrors; those are
+   * few, and only make `most` err on the careful side.
+   */
+  function layouts(L, see, a, b, mirrors) {
+    var n = L.max - L.min + 1, N = n * n, K = mirrors + 2;
+    var ai = (a.x - L.min) * n + (a.y - L.min), bi = (b.x - L.min) * n + (b.y - L.min);
+    var X = new Int16Array(N), Y = new Int16Array(N), i, k, f, p, ax, row;
+    for (i = 0; i < N; i++) { X[i] = L.min + Math.floor(i / n); Y[i] = L.min + i % n; }
+    /* Is c strictly between f and p on the line through them? (inside(), on numbers.) */
+    function between(f, p, cx, cy) {
+      var vx = X[p] - X[f], vy = Y[p] - Y[f], wx = cx - X[f], wy = cy - Y[f];
+      if (vx * wy - vy * wx !== 0) return false;
+      var dot = vx * wx + vy * wy;
+      return dot > 0 && dot < vx * vx + vy * vy;
+    }
+    function open(f, p) {
+      return see[f * N + p] === 1 && !between(f, p, a.x, a.y) && !between(f, p, b.x, b.y);
+    }
+    var cur = new Float64Array(N * K), active = [ai], preds = [];
+    cur[ai * K] = 1;
+    for (var m = 0; m < mirrors; m++) {
+      for (i = 0; i < active.length; i++) if (open(active[i], bi)) return { fewer: true };
+      var next = new Float64Array(N * K), pred = new Int32Array(N * K), on = [];
+      for (i = 0; i < active.length; i++) {
+        f = active[i]; row = f * N;
+        for (p = 0; p < N; p++) {
+          if (see[row + p] !== 1 || p === ai || p === bi) continue;
+          if (between(f, p, a.x, a.y) || between(f, p, b.x, b.y)) continue;
+          ax = X[f] === X[p] || Y[f] === Y[p] ? 1 : 0;
+          for (k = 0; k + ax < K; k++) {
+            if (cur[f * K + k] === 0) continue;
+            if (next[p * K + k + ax] === 0) pred[p * K + k + ax] = f + 1;
+            next[p * K + k + ax] += cur[f * K + k];
+          }
+        }
       }
-      for (i = 0; i < walls.length && !bad; i++) if (rectsNear(w, walls[i], 0.25)) bad = true;
-      if (!bad) return w;
+      for (p = 0; p < N; p++) for (k = 0; k < K; k++) if (next[p * K + k] !== 0) { on.push(p); break; }
+      cur = next; active = on; preds.push(pred);
+    }
+    var ways = [], last = [], total = 0, most = -1;
+    for (k = 0; k < K; k++) { ways.push(0); last.push(-1); }
+    for (i = 0; i < active.length; i++) {
+      f = active[i];
+      if (!open(f, bi)) continue;
+      ax = X[f] === b.x || Y[f] === b.y ? 1 : 0;
+      for (k = 0; k + ax < K; k++) {
+        if (cur[f * K + k] === 0) continue;
+        if (last[k + ax] < 0) last[k + ax] = f;
+        ways[k + ax] += cur[f * K + k];
+      }
+    }
+    for (k = 0; k < K; k++) { total += ways[k]; if (ways[k]) most = k; }
+    return {
+      ways: ways, total: total, most: most,
+      /* One way with exactly k flat or straight-up legs: the mirrors, in order. */
+      path: function (kk) {
+        if (!ways[kk]) return null;
+        var out = [], at = last[kk], px = b.x, py = b.y, left = kk;
+        for (var mm = mirrors - 1; mm >= 0; mm--) {
+          left -= X[at] === px || Y[at] === py ? 1 : 0;
+          out.unshift({ x: X[at], y: Y[at] });
+          px = X[at]; py = Y[at];
+          at = preds[mm][at * K + left] - 1;
+        }
+        return out;
+      }
+    };
+  }
+
+  /*
+   * Walls for a stage: a run of long walls across the grid, the laser before the first
+   * and the target past the last. Each wall either reaches from one edge and stops short
+   * of the other, or runs edge to edge with a window in it. A window has to be shot
+   * through, and a beam through a window that is not level with where it started is a
+   * slanted one.
+   */
+  function barriers(L, rng) {
+    var n = Math.max(1, L.mirrors) + (L.mirrors > 1 && rng() < 0.3 ? 1 : 0), cuts = [], i, tries = 0;
+    while (cuts.length < n && tries++ < 60) {
+      var c = randInt(rng, L.min + 2, L.max - 3), far = c !== -1;   // -0.5 holds an axis's numbers
+      for (i = 0; i < cuts.length; i++) if (Math.abs(cuts[i] - c) < 3) far = false;
+      if (far) cuts.push(c);
+    }
+    if (cuts.length < n) return null;
+    cuts.sort(function (p, q) { return p - q; });
+    var dir = rng() < 0.5 ? 'v' : 'h', high = rng() < 0.5, walls = [];
+    for (i = 0; i < n; i++) {
+      var at = cuts[i] + 0.5;
+      if (rng() < P_WINDOW) {
+        var g = randInt(rng, 2, 3), lo = randInt(rng, L.min + 2, L.max - 2 - g);
+        walls.push(wall(dir, at, L.min, lo), wall(dir, at, lo + g, L.max));
+      } else {
+        var gap = randInt(rng, 2, 5);
+        if (rng() < 0.8) high = !high;                     // gaps mostly alternate ends
+        walls.push(high ? wall(dir, at, L.min, L.max - gap) : wall(dir, at, L.min + gap, L.max));
+      }
+    }
+    return { walls: walls, dir: dir, first: cuts[0], last: cuts[n - 1] };
+  }
+
+  /*
+   * A Version B puzzle with walls: lay the walls, then look for a place for the laser
+   * and a place for the target, on opposite sides, where the stage's number of mirrors
+   * is what it takes and at most `allow` legs of any answer can be flat or straight up.
+   */
+  function craft(L, rng, allow) {
+    var base = barriers(L, rng);
+    if (!base) return null;
+    var see = sightMap(L, base.walls), legs = L.mirrors + 1;
+    for (var t = 0; t < ENDS_TRIES; t++) {
+      var p = { u: randInt(rng, L.min, base.first), v: randInt(rng, L.min, L.max) };
+      var q = { u: randInt(rng, base.last + 1, L.max), v: randInt(rng, L.min, L.max) };
+      if (rng() < 0.5) { var swap = p; p = q; q = swap; }
+      var a = base.dir === 'v' ? { x: p.u, y: p.v } : { x: p.v, y: p.u };
+      var b = base.dir === 'v' ? { x: q.u, y: q.v } : { x: q.v, y: q.u };
+      var r = layouts(L, see, a, b, L.mirrors);
+      if (r.fewer || r.most < 0 || r.most >= legs || r.most > allow) continue;
+      if (r.total < MIN_ANSWERS_B[L.mirrors] || r.ways[0] < MIN_SLANTED_B[L.mirrors]) continue;
+      // The answer that is kept is one with every leg slanted.
+      var solution = r.path(0), path = [a].concat(solution).concat([b]), clear = true, i, j;
+      for (i = 0; i < path.length && clear; i++) for (j = 0; j < i; j++) if (path[i].x === path[j].x && path[i].y === path[j].y) clear = false;
+      var s = clear ? sight({ walls: base.walls }, path) : [];
+      for (i = 0; i < s.length; i++) if (!s[i].clear) clear = false;
+      if (!clear) continue;
+      return { a: a, b: b, walls: base.walls, solution: solution, most: r.most };
     }
     return null;
+  }
+
+  function rectsNear(a, b, gap) {
+    return a.x0 - gap < b.x1 && b.x0 - gap < a.x1 && a.y0 - gap < b.y1 && b.y0 - gap < a.y1;
   }
 
   function buildB(L, laser, target, walls, mirrors) {
@@ -723,64 +860,11 @@
   }
 
   /*
-   * One wall across the straight shot (Stage 2). Built backwards: first a good path
-   * with one mirror, by Version A's rules, then walls across the straight shot and
-   * across both square-corner routes (flat then straight up, or the other way round),
-   * which would need no slope work. The path it started from proves there is an answer.
-   */
-  function oneWall(L, rng) {
-    var pts = attempt(L, ['plain', 'plain'], rng);
-    if (!pts) return null;
-    var a = pts[0], b = pts[2], walls = [];
-    for (;;) {
-      var r = reach(L, walls, a, b, 1, false);
-      if (r.legs === Infinity) r = reach(L, walls, a, b, 2, true);
-      if (r.legs === Infinity) return { a: a, b: b, walls: walls, solution: [pts[1]] };
-      if (walls.length >= MAX_WALLS[L.id]) return null;
-      var w = wallAcross(L, r.path, pts, walls, rng);
-      if (!w) return null;
-      walls.push(w);
-    }
-  }
-
-  /*
-   * A run of long walls, each reaching from one edge of the grid and stopping short of
-   * the other, with the laser before the first and the target past the last (Stages 3
-   * and 4). The beam has to weave through the gaps. Whether a layout suits the stage is
-   * then worked out exactly, by searching for the fewest mirrors that can do it.
-   */
-  function weave(L, rng) {
-    var n = L.mirrors + (rng() < 0.3 ? 1 : 0), cuts = [], i, tries = 0;
-    while (cuts.length < n && tries++ < 60) {
-      var c = randInt(rng, L.min + 2, L.max - 3), far = c !== -1;   // -0.5 holds an axis's numbers
-      for (i = 0; i < cuts.length; i++) if (Math.abs(cuts[i] - c) < 3) far = false;
-      if (far) cuts.push(c);
-    }
-    if (cuts.length < n) return null;
-    cuts.sort(function (p, q) { return p - q; });
-    var dir = rng() < 0.5 ? 'v' : 'h', high = rng() < 0.5, walls = [];
-    for (i = 0; i < n; i++) {
-      var gap = randInt(rng, 2, 5);
-      if (rng() < 0.8) high = !high;                       // gaps mostly alternate ends
-      walls.push(high ? wall(dir, cuts[i] + 0.5, L.min, L.max - gap) : wall(dir, cuts[i] + 0.5, L.min + gap, L.max));
-    }
-    var p = { u: randInt(rng, L.min, cuts[0]), v: randInt(rng, L.min, L.max) };
-    var q = { u: randInt(rng, cuts[n - 1] + 1, L.max), v: randInt(rng, L.min, L.max) };
-    if (rng() < 0.5) { var swap = p; p = q; q = swap; }
-    var a = dir === 'v' ? { x: p.u, y: p.v } : { x: p.v, y: p.u };
-    var b = dir === 'v' ? { x: q.u, y: q.v } : { x: q.v, y: q.u };
-    var r = reach(L, walls, a, b, L.mirrors + 1, false);
-    if (r.legs !== L.mirrors + 1) return null;             // too few mirrors would do, or too many are needed
-    if (reach(L, walls, a, b, L.mirrors + 1, true).legs !== Infinity) return null;
-    if (answers(L, walls, a, b, L.mirrors) < MIN_ANSWERS) return null;   // not a needle in a haystack
-    return { a: a, b: b, walls: walls, solution: r.path.slice(1, -1) };
-  }
-
-  /*
    * A new Version B puzzle for a stage. `solution` is one set of mirror spots that
    * works, kept so the tests can prove every puzzle has an answer; the student is free
-   * to find any other. No puzzle can be done with fewer mirrors than its stage says,
-   * or with flat and straight-up legs alone.
+   * to find any other. No puzzle can be done with fewer mirrors than its stage says.
+   * In most (P_ALL_SLANTED) every answer there is has slanted legs only; in the rest
+   * an answer can have one flat or straight-up leg, never more.
    */
   function generateB(stageId, rng, opts) {
     rng = rng || Math.random;
@@ -797,8 +881,10 @@
       }
       return fallbackB(L);
     }
-    for (var tries = 0; tries < 600; tries++) {
-      var made = L.mirrors === 1 ? oneWall(L, rng) : weave(L, rng);
+    var allow = rng() < P_ALL_SLANTED[L.mirrors] ? 0 : MAX_EASY_LEGS;
+    for (var tries = 0; tries < 400; tries++) {
+      if (tries === HARD_TRIES[L.mirrors]) allow = MAX_EASY_LEGS;   // taking too long: settle for one easy leg
+      var made = craft(L, rng, allow);
       if (!made) continue;
       var puzzle = buildB(L, made.a, made.b, made.walls, []);
       puzzle.solution = made.solution;
@@ -842,9 +928,15 @@
     var path = [a].concat(puzzle.solution).concat([b]);
     var s = sight(puzzle, path);
     for (i = 0; i < s.length; i++) if (!s[i].clear) return 'the kept solution is blocked';
+    for (i = 0; i < path.length - 1; i++) if (path[i].x === path[i + 1].x || path[i].y === path[i + 1].y) return 'the kept solution has a flat or vertical leg';
     if (reach(L, walls, a, b, L.mirrors, false).legs !== Infinity) return 'can be done with fewer mirrors';
     if (reach(L, walls, a, b, L.mirrors + 1, true).legs !== Infinity) return 'can be done with flat and vertical legs only';
     if (L.mirrors > 1 && answers(L, walls, a, b, L.mirrors) < MIN_ANSWERS) return 'too few answers';
+    var r = layouts(L, sightMap(L, walls), a, b, L.mirrors);
+    if (r.fewer) return 'can be done with fewer mirrors';
+    if (r.most > MAX_EASY_LEGS) return 'an answer can have ' + r.most + ' flat or vertical legs';
+    if (r.total < MIN_ANSWERS_B[L.mirrors]) return 'too few answers';
+    if (r.ways[0] < MIN_SLANTED_B[L.mirrors]) return 'too few answers with every leg slanted';
     return '';
   }
 
@@ -852,6 +944,7 @@
     LEVELS: LEVELS, level: level,
     STAGES: STAGES, stage: stage, UNLOCK_HITS: UNLOCK_HITS,
     generateB: generateB, validateB: validateB, setMirrors: setMirrors, sight: sight, reach: reach, answers: answers,
+    sightMap: sightMap, layouts: layouts, craft: craft, barriers: barriers, MAX_EASY_LEGS: MAX_EASY_LEGS,
     wall: wall, FALLBACK_B: FALLBACK_B, fallbackB: fallbackB,
     generate: generate, validate: validate, FALLBACK: FALLBACK,
     parseInteger: parseInteger, parseSlope: parseSlope,

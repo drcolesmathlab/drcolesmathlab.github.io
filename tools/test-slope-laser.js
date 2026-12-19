@@ -338,12 +338,39 @@ eq(P.aimVector({ dx: 4, dy: 0 }, P.parseSlope('undefined')), { x: 0, y: 1 }, 'ho
   ok(steps.length === 1 && steps[0].outcome === 'wall' && steps[0].aimed, 'the right slope along a cut leg still stops at the wall');
 }
 
+// layouts(): every answer, counted by its flat and straight-up legs, against brute force.
+{
+  const brute = (L, walls, a, b, m) => {
+    const pts = []; for (let x = L.min; x <= L.max; x++) for (let y = L.min; y <= L.max; y++) if (!(x === a.x && y === a.y) && !(x === b.x && y === b.y)) pts.push({ x, y });
+    const clear = (f, p) => P.sight({ walls }, [a, f, p, b].filter((q, i, all) => all.indexOf(q) === i)).length && P.sight({ walls }, [f, p])[0].clear &&
+      ![a, b].some((c) => c !== f && c !== p && (p.x - f.x) * (c.y - f.y) === (p.y - f.y) * (c.x - f.x) && (c.x - f.x) * (c.x - p.x) + (c.y - f.y) * (c.y - p.y) < 0);
+    const flat = (f, p) => (f.x === p.x || f.y === p.y ? 1 : 0), ways = Array(m + 2).fill(0);
+    const go = (f, left, k) => {
+      if (left === 0) { if (clear(f, b)) ways[k + flat(f, b)]++; return; }
+      for (const p of pts) if (p !== f && clear(f, p)) go(p, left - 1, k + flat(f, p));
+    };
+    go(a, m, 0);
+    return ways;
+  };
+  const L2 = P.stage(2), w2 = [P.wall('v', 5.5, 0, 5)], a2 = { x: 1, y: 2 }, b2 = { x: 9, y: 3 };
+  ok(P.layouts(L2, P.sightMap(L2, []), a2, b2, 1).fewer, 'layouts: with no wall, one mirror is one too many');
+  eq(P.layouts(L2, P.sightMap(L2, w2), a2, b2, 1).ways, brute(L2, w2, a2, b2, 1), 'layouts: one mirror round one wall, counted two ways');
+  const win = [P.wall('v', 4.5, 0, 3), P.wall('v', 4.5, 5, 10)], a3 = { x: 1, y: 9 }, b3 = { x: 8, y: 0 };
+  eq(P.layouts(L2, P.sightMap(L2, win), a3, b3, 1).ways, brute(L2, win, a3, b3, 1), 'layouts: one mirror and a wall with a window');
+  const two = [P.wall('v', 2.5, 0, 7), P.wall('v', 6.5, 3, 10)], a4 = { x: 0, y: 1 }, b4 = { x: 9, y: 9 };
+  const got = P.layouts(L2, P.sightMap(L2, two), a4, b4, 2);
+  eq(got.ways, brute(L2, two, a4, b4, 2), 'layouts: two mirrors through two walls, counted two ways');
+  const one = got.path(got.most);
+  ok(one.length === 2 && P.sight({ walls: two }, [a4, one[0], one[1], b4]).every((x) => x.clear), 'layouts: the path it hands back is a real answer');
+  eq([a4, one[0], one[1], b4].reduce((k, p, i, all) => k + (i && (p.x === all[i - 1].x || p.y === all[i - 1].y) ? 1 : 0), 0), got.most, 'layouts: and has the number of flat or vertical legs it was asked for');
+}
+
 // Generation: every puzzle validated from scratch, its kept answer fired, and a few
 // rules checked by brute force.
 P.STAGES.forEach((L) => {
-  const ROUNDS = L.mirrors < 2 ? 1500 : 400;
+  const ROUNDS = L.mirrors < 2 ? 1500 : 200;
   const rng = rngFrom(900 + L.id);
-  let bad = 0, fallback = 0, walls = 0, special = 0;
+  let bad = 0, fallback = 0, walls = 0, special = 0, allSlanted = 0, windows = 0;
   const F = P.fallbackB(L);
   for (let r = 0; r < ROUNDS; r++) {
     const pz = P.generateB(L.id, rng);
@@ -360,6 +387,13 @@ P.STAGES.forEach((L) => {
     const steps = P.shotPlan(pz, entries, 0.7);
     if (steps.length !== pz.legs.length || steps.some((x) => x.outcome !== 'hit')) { bad++; if (bad <= 3) console.error(`  ✗ stage ${L.id}: the kept answer did not hit`); }
     if (pz.legs.some((l) => l.dx === 0 || l.dy === 0)) special++;
+    if (L.mirrors) {
+      // How lazy can an answer be? Counted here by layouts(); checked against brute force below.
+      const r = P.layouts(L, P.sightMap(L, pz.walls), pz.laser, pz.target, L.mirrors);
+      if (r.most === 0) allSlanted++;
+      if (r.most > P.MAX_EASY_LEGS) { bad++; if (bad <= 3) console.error(`  ✗ stage ${L.id}: an answer with ${r.most} flat or vertical legs`); }
+      if (pz.walls.some((w, i) => pz.walls.some((v, j) => j !== i && v.dir === w.dir && v.at === w.at))) windows++;
+    }
     // Stage 2 by brute force: no single mirror gives two legs with no slope work.
     if (L.mirrors === 1) {
       for (const c of [{ x: pz.laser.x, y: pz.target.y }, { x: pz.target.x, y: pz.laser.y }]) {
@@ -370,6 +404,16 @@ P.STAGES.forEach((L) => {
   ok(bad === 0, `stage ${L.id}: ${bad} bad puzzles in ${ROUNDS}`);
   ok(fallback <= ROUNDS * 0.01, `stage ${L.id}: fell back to the fixed puzzle ${fallback} times`);
   if (L.mirrors === 0) ok(special > ROUNDS * 0.22 && special < ROUNDS * 0.42, `stage 1: flat or vertical shots in ${special} of ${ROUNDS} (want about 32%)`);
+  if (L.mirrors) {
+    // Asked for on 2026-12-19: the walls make slanted legs what works, most of the time.
+    // No answer to any puzzle has more than one flat or straight-up leg (checked above);
+    // in most puzzles no answer has even one.
+    const share = allSlanted / ROUNDS, want = { 1: [0.55, 0.85], 2: [0.5, 0.85], 3: [0.38, 0.72] }[L.mirrors];
+    ok(share >= want[0] && share <= want[1], `stage ${L.id}: every answer is all slanted legs in ${(100 * share).toFixed(0)}% of puzzles (want ${want[0] * 100} to ${want[1] * 100}%)`);
+    ok(special === 0, `stage ${L.id}: the kept answer has a flat or vertical leg in ${special} puzzles`);
+    ok(windows > ROUNDS * 0.2, `stage ${L.id}: only ${windows} of ${ROUNDS} puzzles have a wall with a window`);
+    console.log(`  stage ${L.id}: every answer all slanted in ${(100 * share).toFixed(0)}% of puzzles; a window in ${(100 * windows / ROUNDS).toFixed(0)}%`);
+  }
   console.log(`  stage ${L.id}: ${ROUNDS} puzzles, ${(walls / ROUNDS).toFixed(2)} walls on average, fallback ${fallback}`);
   eq(P.validateB(F), '', `stand-by puzzle for stage ${L.id}`);
 });
