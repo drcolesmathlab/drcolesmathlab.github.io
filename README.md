@@ -456,6 +456,29 @@ Then, manually:
   so `sound.js` listens for the first touch or key on the page and starts the audio there
   (`unlock`), and again after the phone has paused it. Nobody has listened to these on a
   real iPhone yet, and the phone's silent switch mutes Web Audio whatever the page does.
+- **Slope Laser starts with a measuring level** (asked for on 2026-12-19): "Measure",
+  id 0 in both `LEVELS` and Version B's `STAGES` in `src/puzzle.js`, ahead of the formula
+  levels. The student drags on the grid from one point of a leg to the next (or taps the
+  two points); `src/board.js` snaps the tool to whole grid points, draws the run and the
+  rise with a mark per unit, and plays a soft tick (`click` in `src/sound.js`, off with
+  the sound setting) each time the snapped measurement changes. The slope is the rise
+  over the run as measured, not simplified, and it aims the beam like any typed slope;
+  `diagnoseMeasure` in `puzzle.js` does the checking. The two boxes can be typed in, which
+  is the keyboard and screen-reader path. Coordinates are left off the grid in this level
+  on purpose: counting squares is the point.
+- **Slope Laser's regular play fits one screen** (asked for on 2026-12-19: no scrolling
+  to see the grid, the formula, Fire and the feedback). `fitScreen()` in `src/app.js`
+  gives the grid the height that is left after everything else (`--fit` on `#boardWrap`)
+  and runs again whenever something changes size; the block headed ONE SCREEN in
+  `styles.css` makes everything around the grid small enough for there to be room. On a
+  phone that means: the level buttons become a menu (`#levelSelect`), the header buttons
+  become symbols, "undefined" becomes a key on the number pad, and the feedback for a miss
+  lies over the pad with a Hide button. It holds from a 390 by 664 phone screen up. It
+  does not hold on a 375 by 548 screen (an iPhone SE with Safari's bars: the grid stays at
+  200 px and the page scrolls about 80 px), inside the site's frame at phone width (the
+  frame is too short, so the page sends phones to "Open full screen"), or with large text
+  on, where 18 point type cannot share a screen with a grid. When changing the layout, add
+  nothing above or below the grid without checking a phone.
 - **Slope Laser has a large-text mode** (added 2026-12-19 for a student who needs 18 point
   type at the least). The **Large text** button in the header, and the same switch in
   Settings, puts `large` on `<html>`; the choice is kept in `mathlab.slope-laser.settings`
@@ -469,7 +492,8 @@ Then, manually:
   instead. The layout rules for the mode are one block in `styles.css` headed LARGE TEXT.
 - **Slope Laser has a Version B in the same files** (added 2026-12-19, not linked from the
   site yet): `apps/slope-laser/index.html?mode=b`. Version A is the game as it was and is
-  the default. Version B is a run of four stages: a straight shot with no mirror, then a
+  the default. Version B is a run of five stages: measuring a straight shot, the same
+  shot with the formula, then a
   wall in the way and one mirror that the student places on a grid point, then two
   mirrors, then three; two hits on a stage open the next. It is a mode, not a copy:
   `app.js` reads the mode once and sets `data-mode` on `<html>`, markup for one version is

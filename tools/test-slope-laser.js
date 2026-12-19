@@ -177,6 +177,28 @@ ok(d.slopeOk, 'the same slope as a decimal');
 d = P.diagnose(special, 2, entry(-2, 5, 6, 4, '-2/7'));
 ok(!d.slopeOk && d.slopeCode === 'reciprocal', 'reciprocal of a negative slope');
 
+/* ── 2b. the measuring level: rise and run counted off the grid ─────────── */
+{
+  // one leg from (2, 1) to (6, 7): rise 6, run 4
+  const pz = { legs: [{ from: 0, to: 1, dx: 4, dy: 6 }], nodes: [{ x: 2, y: 1 }, { x: 6, y: 7 }] };
+  const m = (rise, run) => P.diagnoseMeasure(pz, 0, { rise: String(rise), run: String(run) });
+  ok(m(6, 4).complete && m(6, 4).slopeOk && m(6, 4).exact, 'measure: rise 6, run 4 is right and exact');
+  ok(m(-6, -4).slopeOk && m(-6, -4).exact, 'measure: the same leg measured backwards is right');
+  ok(m(3, 2).slopeOk && !m(3, 2).exact, 'measure: an equal slope from other numbers hits but is not the leg itself');
+  ok(!m(4, 6).slopeOk && m(4, 6).swapped, 'measure: rise and run swapped is named as swapped');
+  ok(!m(6, -4).slopeOk && !m(6, -4).swapped, 'measure: a wrong sign misses');
+  ok(!m('', 4).complete && !m(6, '').complete, 'measure: a missing rise or run is not complete');
+  ok(!m(0, 0).complete, 'measure: 0 over 0 is not a measurement');
+  ok(m(5, 0).complete && m(5, 0).slope.undef && !m(5, 0).slopeOk, 'measure: run 0 is an undefined slope');
+  eq([m(6, 4).rise, m(6, 4).run], [6, 4], 'measure: rise and run are kept as measured, not simplified');
+  // a straight-up leg and a flat one
+  const up = { legs: [{ from: 0, to: 1, dx: 0, dy: 5 }], nodes: [{ x: 3, y: 1 }, { x: 3, y: 6 }] };
+  ok(P.diagnoseMeasure(up, 0, { rise: '5', run: '0' }).slopeOk, 'measure: a straight-up leg takes run 0');
+  const flat = { legs: [{ from: 0, to: 1, dx: 4, dy: 0 }], nodes: [{ x: 1, y: 2 }, { x: 5, y: 2 }] };
+  ok(P.diagnoseMeasure(flat, 0, { rise: '0', run: '4' }).slopeOk, 'measure: a flat leg takes rise 0');
+  ok(P.level(0).measure && P.stage(0).measure && !P.level(1).measure && !P.stage(1).measure, 'measure: level 0 and stage 0 are the measuring ones');
+}
+
 /* ── 3 and 4. generation and firing ──────────────────────────────────────── */
 
 const ROUNDS = 4000;

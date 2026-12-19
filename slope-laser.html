@@ -534,7 +534,8 @@ footer.site{position:relative;z-index:1;margin-top:46px;padding-bottom:44px}
       <p class="play-lead">
         Pick a level, fill in the slope formula for each leg of the beam&rsquo;s path, then
         fire. Everything works from the keyboard, nothing is timed, and your scores are
-        saved in this browser.
+        saved in this browser. On a phone, use <strong>Open full screen</strong> under the
+        game: there the grid, the formula and Fire all fit on one screen.
       </p>
       <!-- PLAY:START -->
 <a class="skip-embed" href="#how-to-play">Skip past the interactive app</a>
@@ -604,6 +605,12 @@ footer.site{position:relative;z-index:1;margin-top:46px;padding-bottom:44px}
 
         <h3>Levels</h3>
         <ul>
+          <li><strong>Measure</strong>: the place to start. One mirror, Quadrant I, and no
+            formula yet. Drag on the grid from one point to the next (or tap the first
+            point, then the second) and the game draws the rise and the run and counts
+            them for you, snapping to the grid lines with a soft tick. The slope is the
+            rise over the run. You can also type the rise and the run in the two
+            boxes.</li>
           <li><strong>Level 1</strong>: one mirror, so two slopes. Quadrant I only, with
             coordinates from 0 to 10.</li>
           <li><strong>Level 2</strong>: two mirrors, three slopes. All four quadrants, from
@@ -611,7 +618,7 @@ footer.site{position:relative;z-index:1;margin-top:46px;padding-bottom:44px}
           <li><strong>Level 3</strong>: three mirrors, four slopes. All four quadrants.</li>
         </ul>
         <p>
-          All three are open from the start. About one puzzle in six has a flat leg
+          All four are open from the start. About one puzzle in six has a flat leg
           (slope 0) and about one in six has a vertical leg (undefined slope). A puzzle
           never has both.
         </p>
@@ -626,7 +633,8 @@ footer.site{position:relative;z-index:1;margin-top:46px;padding-bottom:44px}
           hyphen key types a minus sign · <kbd>/</kbd> in the slope box draws the fraction
           bar, and <kbd>Backspace</kbd> in an empty bottom box takes it away again.
           On a touch screen the game shows its own number pad; Settings turns it on or off
-          anywhere.
+          anywhere. In the Measure level, type the rise and the run in their boxes in place
+          of dragging.
         </p>
 
         <h3>Large text</h3>
@@ -778,13 +786,17 @@ footer.site{position:relative;z-index:1;margin-top:46px;padding-bottom:44px}
           Slope Laser has been tested in one browser engine (Chromium) at desktop, tablet
           and phone sizes. It has not yet been tried on a real Chromebook, iPad or classroom
           board, or in Safari or Firefox. On a phone the grid is small: it plays, but a
-          tablet or laptop is a better fit.
+          tablet or laptop is a better fit. Opened full screen, a round fits on one screen
+          without scrolling on phones about 660&nbsp;px tall and up, on tablets, Chromebooks
+          and desktops; on a shorter phone, inside the frame on this page at phone width,
+          and with Large text on, it still scrolls. When a shot misses on a phone, the
+          feedback lies over the number pad until you tap <strong>Hide</strong> or a box.
         </p>
 
         <!-- A11Y:START -->
 <h3>Accessibility, honestly</h3>
 <p>The page around this app meets <strong>WCAG 2.1 AA</strong>: a skip link as the first focusable element, a "skip past the interactive app" link before the frame so keyboard users are never trapped inside it, verified colour contrast on every token pair, visible focus rings, 44&nbsp;px touch targets, and full <code>prefers-reduced-motion</code> support.</p>
-<p>The app itself is an existing project embedded here, and it does not meet that bar in full. Specifically: every control is a real button or text box, so the whole game works from the keyboard: Tab moves through the leg tabs, the boxes and Fire, Enter moves to the next empty box, then the next leg, then Fire, and the up and down arrows move between the top and bottom rows of the fraction. A slope typed as a fraction is shown stacked, in two boxes, with the spoken name &quot;6 over 3&quot;. The parentheses around each formula box are decoration and are not read. Each box has a spoken name, the grid carries a text description listing every point and its coordinates, and every shot is announced in words through a live region: which leg hit, which missed, which way the beam was off and what to check. Hits and misses are marked with ✓ and ✗ and with text as well as colour, the leg colours are backed by numbers and names, nothing is timed, and reduced motion (from your system or from Settings) shows the beam all at once with no sparks or shake. An on-screen number pad covers touch screens and classroom boards. A Large text switch on the first screen, and in Settings, makes every word and number at least 18 point (24 px), on the grid as well, and is remembered. Sizes follow the text size set on the device, so a larger setting there makes them larger again. With large text on, the tags on the grid show names only and the coordinates are listed under the grid, and on a phone a four-quadrant grid numbers every fourth line. The gaps: the grid is a canvas, so a screen reader gets the points and the result of each shot in words but cannot explore the picture itself, which is where “too steep” is actually seen. With Show coordinates turned off the points are meant to be read from the picture, and the grid’s description still lists them. And it has been checked with automated tests (axe) and a keyboard-only round in one browser, not yet with a real screen reader. Large text has been measured and looked at in that one browser, not yet tried by a student with low vision, with a screen magnifier, or on a real phone.</p>
+<p>The app itself is an existing project embedded here, and it does not meet that bar in full. Specifically: every control is a real button or text box, so the whole game works from the keyboard: Tab moves through the leg tabs, the boxes and Fire, Enter moves to the next empty box, then the next leg, then Fire, and the up and down arrows move between the top and bottom rows of the fraction. A slope typed as a fraction is shown stacked, in two boxes, with the spoken name &quot;6 over 3&quot;. The parentheses around each formula box are decoration and are not read. Each box has a spoken name, the grid carries a text description listing every point and its coordinates, and every shot is announced in words through a live region: which leg hit, which missed, which way the beam was off and what to check. Hits and misses are marked with ✓ and ✗ and with text as well as colour, the leg colours are backed by numbers and names, nothing is timed, and reduced motion (from your system or from Settings) shows the beam all at once with no sparks or shake. An on-screen number pad covers touch screens and classroom boards. The Measure level is played by dragging on the grid, or tapping two points, and can be done without either: the rise and the run have their own boxes to type in, and each measurement is announced in words. On a phone the feedback for a miss lies over the number pad until Hide or a box is tapped, and the leg tab brings it back. A Large text switch on the first screen, and in Settings, makes every word and number at least 18 point (24 px), on the grid as well, and is remembered. Sizes follow the text size set on the device, so a larger setting there makes them larger again. With large text on, the tags on the grid show names only and the coordinates are listed under the grid, and on a phone a four-quadrant grid numbers every fourth line. The gaps: the grid is a canvas, so a screen reader gets the points and the result of each shot in words but cannot explore the picture itself, which is where “too steep” is actually seen. With Show coordinates turned off the points are meant to be read from the picture, and the grid’s description still lists them. And it has been checked with automated tests (axe) and a keyboard-only round in one browser, not yet with a real screen reader. Large text has been measured and looked at in that one browser, not yet tried by a student with low vision, with a screen magnifier, or on a real phone. With large text on, a round does not fit on one screen and the page scrolls.</p>
 <p class="muted">This app saves progress in your browser's local storage (<code>mathlab.slope-laser.progress</code>, <code>mathlab.slope-laser.progress-b</code>, <code>mathlab.slope-laser.settings</code>). Nothing is sent anywhere. Safari clears script-written storage after about a week without a visit, so saved scores can disappear there — that is a browser policy, not a bug I can fix.</p>
 <!-- A11Y:END -->
       </div>

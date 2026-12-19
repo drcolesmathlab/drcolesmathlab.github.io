@@ -39,6 +39,9 @@
       particles: [], rings: [], shake: 0, flash: 0, flashColor: '#ffffff',
       mirrors: {}, mirrorGlow: {}, labels: [],
       sight: [], cursor: null, placing: false, onCell: null, onHover: null, hover: '',
+      // the measuring level: is the tool on, the measurement on show, a drag under way,
+      // and the first of two taps (for measuring without dragging)
+      measure: false, seg: null, drag: null, anchor: null, onMeasure: null,
       large: false, root: 16, edge: EDGE,
       t: 0, last: 0, onPick: null
     };
@@ -92,7 +95,8 @@
       return {
         name: node.short,
         // In large text a tag carries the name only; app.js lists the coordinates under the grid.
-        coords: S.showCoords && !S.large ? '(' + P.fmtNum(node.x) + ', ' + P.fmtNum(node.y) + ')' : ''
+        // On a small grid (a phone) too: the card under it gives the two points of the leg.
+        coords: S.showCoords && !S.large && S.size >= 300 ? '(' + P.fmtNum(node.x) + ', ' + P.fmtNum(node.y) + ')' : ''
       };
     }
 
@@ -587,23 +591,46 @@
     }
 
     /* Rise and run for one leg, as the right triangle under it. */
+    /* The rise and run of a leg, shown on the result and after "Show the work". */
     function drawTriangle(index) {
       var leg = S.puzzle.legs[index];
       if (!leg) return;
       var A = S.puzzle.nodes[leg.from], B = S.puzzle.nodes[leg.to];
-      var color = LEG_COLORS[index % LEG_COLORS.length], fs = fontPx();
-      var ax = sx(A.x), ay = sy(A.y), bx = sx(B.x), by = sy(B.y);
+      drawRiseRun(A.x, A.y, B.x, B.y, LEG_COLORS[index % LEG_COLORS.length], false);
+    }
+
+    /* A run (flat, dashed) and a rise (straight up or down, dashed) from point a to point
+       b, each with its number. `tool` is the measuring tool's own look: a mark at every
+       unit, so the count can be seen, a dot at each end and a faint line from a to b. */
+    function drawRiseRun(wax, way, wbx, wby, color, tool) {
+      var dx = wbx - wax, dy = wby - way, fs = fontPx();
+      var ax = sx(wax), ay = sy(way), bx = sx(wbx), by = sy(wby), k;
       ctx.save();
-      ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.setLineDash([7, 5]); ctx.globalAlpha = 0.95;
-      if (leg.dx !== 0) line(ax, ay, bx, ay);
-      if (leg.dy !== 0) line(bx, ay, bx, by);
+      if (tool && (dx !== 0 || dy !== 0)) {
+        ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = 0.45; ctx.lineWidth = 1.5; ctx.setLineDash([3, 6]);
+        line(ax, ay, bx, by);
+      }
+      ctx.strokeStyle = color; ctx.lineWidth = tool ? 3.5 : 2.5; ctx.setLineDash(tool ? [] : [7, 5]); ctx.globalAlpha = 0.95;
+      ctx.lineCap = 'round';
+      if (dx !== 0) line(ax, ay, bx, ay);
+      if (dy !== 0) line(bx, ay, bx, by);
       ctx.setLineDash([]);
-      if (leg.dx !== 0 && leg.dy !== 0) {    // the right-angle mark
-        var q = clamp(S.scale * 0.28, 5, 10), ux = leg.dx > 0 ? -1 : 1, uy = leg.dy > 0 ? -1 : 1;
+      if (tool) {                            // one mark per unit
+        var t = clamp(S.scale * 0.16, 3, 6);
+        ctx.lineWidth = 2;
+        for (k = 1; k < Math.abs(dx); k++) line(sx(wax + k * sign(dx)), ay - t, sx(wax + k * sign(dx)), ay + t);
+        for (k = 1; k < Math.abs(dy); k++) line(bx - t, sy(way + k * sign(dy)), bx + t, sy(way + k * sign(dy)));
+      }
+      if (dx !== 0 && dy !== 0) {            // the right-angle mark
+        var q = clamp(S.scale * 0.28, 5, 10), ux = dx > 0 ? -1 : 1, uy = dy > 0 ? -1 : 1;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(bx + ux * q, ay); ctx.lineTo(bx + ux * q, ay + uy * q); ctx.lineTo(bx, ay + uy * q);
         ctx.stroke();
+      }
+      if (tool) {
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = color; ctx.lineWidth = 2.5;
+        [[ax, ay], [bx, by]].forEach(function (pt) { ctx.beginPath(); ctx.arc(pt[0], pt[1], clamp(S.scale * 0.2, 4, 7), 0, TAU); ctx.fill(); ctx.stroke(); });
       }
       ctx.restore();
 
@@ -617,9 +644,28 @@
         ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(text, x, y + 0.5);
       }
+      if (tool && dx === 0 && dy === 0) return;
       var gap = fs * 1.25;
-      tag('run ' + P.fmtNum(leg.dx), (ax + bx) / 2, ay + (leg.dy >= 0 ? gap : -gap));
-      tag('rise ' + P.fmtNum(leg.dy), bx + (leg.dx >= 0 ? 1 : -1) * (gap + fs * 1.6), (ay + by) / 2);
+      tag('run ' + P.fmtNum(dx), (ax + bx) / 2, ay + (dy >= 0 ? gap : -gap));
+      tag('rise ' + P.fmtNum(dy), bx + (dx >= 0 ? 1 : -1) * (gap + fs * 1.6), (ay + by) / 2);
+    }
+    function sign(n) { return n > 0 ? 1 : n < 0 ? -1 : 0; }
+
+    /* The measuring level: the measurement being dragged or the one kept for this leg,
+       and the first point of a tap-then-tap measurement. */
+    function drawMeasure() {
+      if (!S.measure || S.shot || S.won) return;
+      var color = LEG_COLORS[Math.max(0, S.active) % LEG_COLORS.length];
+      if (S.seg) drawRiseRun(S.seg.ax, S.seg.ay, S.seg.bx, S.seg.by, color, true);
+      if (S.anchor && !S.drag) {
+        var x = sx(S.anchor.x), y = sy(S.anchor.y), r = clamp(S.scale * 0.34, 7, 12);
+        ctx.save();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.setLineDash([5, 5]); ctx.lineDashOffset = -S.t * 14;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+        ctx.setLineDash([]); ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(x, y, 3.5, 0, TAU); ctx.fill();
+        ctx.restore();
+      }
     }
 
     function drawHalos() {
@@ -780,6 +826,7 @@
       drawLaser(nodes[0]);
       drawCursor();
       drawLabels();
+      drawMeasure();
       drawEffects();
       ctx.restore();
     }
@@ -812,8 +859,60 @@
     canvas.addEventListener('pointermove', function (e) { if (e.pointerType !== 'touch') hover(e); });
     canvas.addEventListener('pointerleave', function () { hover(null); });
 
+    /* ── the measuring tool ─────────────────────────────────────────────
+       Press on a grid point, drag, let go: the run and the rise from the first point to
+       the second. Both ends snap to grid points, so every measurement is whole numbers.
+       Or tap one point and then another, for anyone who cannot drag. */
+    function gridAt(e) {
+      var box = canvas.getBoundingClientRect(), p = S.puzzle;
+      return {
+        x: clamp(Math.round((e.clientX - box.left) / S.scale + S.lo), p.min, p.max),
+        y: clamp(Math.round(S.hi - (e.clientY - box.top) / S.scale), p.min, p.max)
+      };
+    }
+    function tell(done) {
+      var d = S.drag;
+      S.seg = { ax: d.a.x, ay: d.a.y, bx: d.b.x, by: d.b.y };
+      if (S.onMeasure) S.onMeasure({ ax: d.a.x, ay: d.a.y, bx: d.b.x, by: d.b.y, run: d.b.x - d.a.x, rise: d.b.y - d.a.y, done: !!done });
+    }
+    canvas.addEventListener('pointerdown', function (e) {
+      if (!S.measure || !S.puzzle || S.shot || S.won || (e.button && e.pointerType === 'mouse')) return;
+      e.preventDefault();
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* not capturable: still works */ }
+      var g = gridAt(e);
+      S.drag = { id: e.pointerId, a: S.anchor || g, b: g, tapped: !!S.anchor };
+      if (S.anchor) tell(false);             // second tap: the measurement runs from the first
+    });
+    canvas.addEventListener('pointermove', function (e) {
+      var d = S.drag;
+      if (!d || d.id !== e.pointerId) return;
+      var g = gridAt(e);
+      if (g.x === d.b.x && g.y === d.b.y) return;
+      d.b = g; d.tapped = false;
+      tell(false);
+    });
+    function drop(e, cancelled) {
+      var d = S.drag;
+      if (!d || d.id !== e.pointerId) return;
+      S.drag = null;
+      var still = d.a.x === d.b.x && d.a.y === d.b.y;
+      if (cancelled) { S.seg = null; S.anchor = null; if (S.onMeasure) S.onMeasure({ cancelled: true }); return; }
+      if (still) {                           // a tap: the first point of two, or off again
+        var had = !!S.anchor;
+        S.anchor = had ? null : d.a;
+        S.seg = null;
+        if (S.onMeasure) S.onMeasure({ anchor: S.anchor, cleared: had });
+        return;
+      }
+      S.anchor = null;
+      S.drag = d; tell(true); S.drag = null;
+    }
+    canvas.addEventListener('pointerup', function (e) { drop(e, false); });
+    canvas.addEventListener('pointercancel', function (e) { drop(e, true); });
+
     canvas.addEventListener('click', function (e) {
       if (!S.puzzle) return;
+      if (S.measure) return;                 // the grid is the measuring tool here
       if (S.placing) {                       // Version B: put the mirror on the grid point clicked
         var c = cellAt(e);
         if (c && S.onCell) S.onCell(c);
@@ -840,6 +939,7 @@
         S.shot = null; S.lit = []; S.ghost = null; S.review = -1; S.won = false; S.charge = 0;
         S.particles = []; S.rings = []; S.mirrorGlow = {}; S.aim = null; S.active = 0;
         S.sight = []; S.cursor = null; S.hover = '';
+        S.seg = null; S.drag = null; S.anchor = null;
         fit();
         placeMirrors(); layout(); resize();
       },
@@ -866,6 +966,19 @@
       setCursor: function (c) { S.cursor = c; },
       setPlacing: function (on) { S.placing = !!on; S.hover = ''; canvas.style.cursor = on ? 'crosshair' : ''; },
       onCell: function (fn) { S.onCell = fn; },
+      /* The measuring level. setMeasure turns the tool on or off; setSegment shows a kept
+         measurement ({ ax, ay, bx, by } in grid units) or none; onMeasure hears about
+         each change: { ax, ay, bx, by, run, rise, done }, { anchor }, or { cancelled }. */
+      setMeasure: function (on) {
+        S.measure = !!on; S.drag = null; S.anchor = null;
+        if (!on) S.seg = null;
+        canvas.style.cursor = on ? 'crosshair' : S.placing ? 'crosshair' : '';
+        canvas.style.touchAction = on ? 'none' : '';
+      },
+      setSegment: function (seg) { if (!S.drag) { S.seg = seg ? { ax: seg.ax, ay: seg.ay, bx: seg.bx, by: seg.by } : null; S.anchor = null; } },
+      onMeasure: function (fn) { S.onMeasure = fn; },
+      /* For tests: where a grid point is on the canvas, in CSS pixels from its corner. */
+      pointAt: function (x, y) { return { x: sx(x), y: sy(y) }; },
       onHover: function (fn) { S.onHover = fn; },
       /* A small flash where a mirror was set down. */
       pop: function (x, y) {

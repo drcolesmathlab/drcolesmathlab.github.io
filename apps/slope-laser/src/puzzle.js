@@ -14,7 +14,12 @@
 (function (SL) {
   'use strict';
 
+  /* Level 0 is the measuring level: the same grid and path as Level 1, but each leg's
+     rise and run are measured on the grid (app.js, board.js) instead of worked out
+     from coordinates. It comes first. Its id is 0 so that scores saved for Levels 1 to 3
+     before it existed still belong to them. */
   var LEVELS = [
+    { id: 0, measure: true, mirrors: 1, min: 0, max: 10, label: 'Measure', detail: 'Rise and run', range: 'Quadrant I' },
     { id: 1, mirrors: 1, min: 0, max: 10, label: 'Level 1', detail: '1 mirror', range: 'Quadrant I' },
     { id: 2, mirrors: 2, min: -8, max: 8, label: 'Level 2', detail: '2 mirrors', range: 'All four quadrants' },
     { id: 3, mirrors: 3, min: -8, max: 8, label: 'Level 3', detail: '3 mirrors', range: 'All four quadrants' }
@@ -28,6 +33,7 @@
   /* A known-good puzzle per level, used only if random generation fails 900 times in
      a row (it does not in practice; the test generates thousands). */
   var FALLBACK = {
+    0: [[1, 2], [4, 8], [9, 3]],
     1: [[1, 2], [4, 8], [9, 3]],
     2: [[-6, -5], [-2, 3], [5, 6], [7, -4]],
     3: [[-7, 4], [-3, -4], [1, 1], [6, -2], [4, 6]]
@@ -231,7 +237,7 @@
     for (i = 0; i < pts.length - 1; i++) {
       legs.push({ index: i, from: i, to: i + 1, dx: pts[i + 1].x - pts[i].x, dy: pts[i + 1].y - pts[i].y });
     }
-    return { level: L.id, min: L.min, max: L.max, nodes: nodes, legs: legs };
+    return { level: L.id, measure: !!L.measure, min: L.min, max: L.max, nodes: nodes, legs: legs };
   }
 
   function attempt(L, plan, rng) {
@@ -379,6 +385,32 @@
     return out;
   }
 
+  /*
+   * The measuring level's version of diagnose(). The entry is a rise and a run, measured
+   * on the grid or typed; the slope is simply rise over run, as measured, never
+   * simplified. There are no formula boxes, so `formula` is always ok. `swapped` is set
+   * when the two numbers are the leg's run and rise the wrong way round.
+   */
+  function diagnoseMeasure(puzzle, legIndex, entry) {
+    var leg = puzzle.legs[legIndex];
+    var rise = parseInteger(entry.rise), run = parseInteger(entry.run);
+    var filled = rise !== null && run !== null && !(rise === 0 && run === 0);
+    var slope = filled ? (run === 0 ? { undef: true } : reduce(rise, run)) : null;
+    var out = {
+      complete: filled, values: null, rise: rise, run: run, slope: slope,
+      correct: legSlope(leg), formula: { ok: true, code: '', marks: {} },
+      slopeOk: false, slopeCode: '', matchesOwnFormula: filled, swapped: false,
+      // exactly this leg's rise and run, measured in either direction
+      exact: filled && ((rise === leg.dy && run === leg.dx) || (rise === -leg.dy && run === -leg.dx))
+    };
+    if (slope) {
+      out.slopeOk = sameSlope(slope, out.correct);
+      out.slopeCode = slopeCode(slope, out.correct);
+      out.swapped = !out.slopeOk && Math.abs(rise) === Math.abs(leg.dx) && Math.abs(run) === Math.abs(leg.dy);
+    }
+    return out;
+  }
+
   /* ── firing ─────────────────────────────────────────────────────────────── */
 
   /*
@@ -484,6 +516,8 @@
    * Its nodes are the laser, the mirrors placed so far, and the target.
    */
   var STAGES = [
+    // Stage 0, first in the run: a straight shot whose rise and run are measured on the grid.
+    { id: 0, measure: true, mirrors: 0, min: 0, max: 10, label: 'Measure', detail: 'Rise and run', range: 'Quadrant I' },
     { id: 1, mirrors: 0, min: 0, max: 10, label: 'Stage 1', detail: 'Straight shot', range: 'Quadrant I' },
     { id: 2, mirrors: 1, min: 0, max: 10, label: 'Stage 2', detail: '1 mirror', range: 'Quadrant I' },
     { id: 3, mirrors: 2, min: -8, max: 8, label: 'Stage 3', detail: '2 mirrors', range: 'All four quadrants' },
@@ -492,12 +526,13 @@
   var UNLOCK_HITS = 2;       // hits on a stage that open the next one
   var WALL_T = 0.16;         // half a wall's thickness
   var WALL_CAP = 0.3;        // how far a wall reaches past its end rows
-  var MAX_WALLS = { 1: 0, 2: 3, 3: 3, 4: 4 };
+  var MAX_WALLS = { 0: 0, 1: 0, 2: 3, 3: 3, 4: 4 };
   var MIN_ANSWERS = 12;      // a puzzle has at least this many different mirror layouts that work
   var EPS = 1e-9;
 
   /* Known-good puzzles, used only if generation fails (the tests check it does not). */
   var FALLBACK_B = {
+    0: { path: [[2, 2], [8, 6]], walls: [] },
     1: { path: [[2, 2], [8, 6]], walls: [] },
     2: { path: [[1, 2], [4, 8], [9, 3]], walls: [['v', 5.5, 0, 5]] },
     3: { path: [[-2, 4], [0, 7], [4, -8], [6, 2]], walls: [['v', 0.5, -8, 4], ['v', 3.5, -5, 8]] },
@@ -822,7 +857,7 @@
     parseInteger: parseInteger, parseSlope: parseSlope,
     legSlope: legSlope, sameSlope: sameSlope, reduce: reduce,
     fmtNum: fmtNum, fmtSlope: fmtSlope, saySlope: saySlope,
-    checkFormula: checkFormula, diagnose: diagnose,
+    checkFormula: checkFormula, diagnose: diagnose, diagnoseMeasure: diagnoseMeasure,
     aimVector: aimVector, shotPlan: shotPlan
   };
 })(typeof module === 'object' && module.exports

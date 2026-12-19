@@ -29,7 +29,9 @@
   var FIELDS = ['y2', 'y1', 'x2', 'x1', 'slope'];
   // slope is the slope box (the top of the fraction once / is typed); slopeD is the
   // box that opens under it. Both feed the one entry, "n" or "n/d".
-  var inputs = { y2: $('inY2'), y1: $('inY1'), x2: $('inX2'), x1: $('inX1'), slope: $('inSlope'), slopeD: $('inSlopeD') };
+  var inputs = { y2: $('inY2'), y1: $('inY1'), x2: $('inX2'), x1: $('inX1'), slope: $('inSlope'), slopeD: $('inSlopeD'),
+    rise: $('inRise'), run: $('inRun') };            // the measuring level's two boxes
+  var M_FIELDS = ['rise', 'run'];
 
   var board = SL.Board.create($('board'));
   var progress = Store.loadProgress(LEVEL_IDS, B ? 'b' : '');
@@ -49,8 +51,14 @@
     placing: -1,          // which mirror (0 = A) is being put down or moved, or -1
     cursor: null,         // the grid point it would go on, while one is being tried
     sight: [],            // per leg: can the beam get along it? (puzzle.js sight)
-    goNext: 0             // the stage a hit has just opened, for the Next button
+    goNext: 0,            // the stage a hit has just opened, for the Next button
+    msgOpen: true         // on a phone the leg's message lies over the number pad until it is put away
   };
+
+  /* The measuring level (Level 0, Stage 0): each leg's rise and run are measured on the
+     grid with a drag, and the slope is rise over run as measured. No coordinates, no
+     formula boxes. Everything else about a round is the same. */
+  function M() { return !!(st.puzzle && st.puzzle.measure); }
 
   function reduced() { return settings.motion === null ? !!(motionQuery && motionQuery.matches) : settings.motion; }
   function keypadOn() { return settings.keypad === null ? !!(coarseQuery && coarseQuery.matches) : settings.keypad; }
@@ -135,6 +143,7 @@
    */
   function worked(i, diag) {
     var e = ends(i);
+    if (M()) return workedMeasure(e);
     var v = diag && diag.formula.ok ? diag.values : { y2: e.to.y, y1: e.from.y, x2: e.to.x, x1: e.from.x };
     var rise = v.y2 - v.y1, run = v.x2 - v.x1, simple = P.legSlope(e.leg);
     var top = sub(v.y2, v.y1), bottom = sub(v.x2, v.x1);
@@ -155,6 +164,27 @@
       line.appendChild(slopeNode(simple));
       say += ', which is ' + P.saySlope(simple);
       plain += ' = ' + P.fmtSlope(simple);
+    }
+    return { node: line, say: say, plain: plain };
+  }
+  /* The measuring level's worked line: m = rise over run = 6 over 3 = 2. */
+  function workedMeasure(e) {
+    var rise = e.leg.dy, run = e.leg.dx, simple = P.legSlope(e.leg);
+    var line = el('span', 'wline');
+    line.appendChild(el('i', 'wline-m', 'm'));
+    line.appendChild(el('span', 'wline-eq', '='));
+    line.appendChild(fracEl('rise', 'run', 'rise over run'));
+    line.appendChild(el('span', 'wline-eq', '='));
+    line.appendChild(fracEl(P.fmtNum(rise), P.fmtNum(run), sayNum(rise) + ' over ' + sayNum(run)));
+    var say = 'm equals rise over run, which is ' + sayNum(rise) + ' over ' + sayNum(run);
+    var plain = 'm = rise/run = ' + P.fmtNum(rise) + '/' + P.fmtNum(run);
+    if (run === 0) {
+      line.appendChild(el('span', 'wline-note', 'and dividing by 0 is undefined'));
+      say += ', and dividing by 0 is undefined'; plain += ', and dividing by 0 is undefined';
+    } else if (simple.d === 1 || simple.n !== rise || simple.d !== run) {
+      line.appendChild(el('span', 'wline-eq', '='));
+      line.appendChild(slopeNode(simple));
+      say += ', which is ' + P.saySlope(simple); plain += ' = ' + P.fmtSlope(simple);
     }
     return { node: line, say: say, plain: plain };
   }
@@ -189,8 +219,20 @@
     'wrong-numbers': 'Check the highlighted boxes against the two points.'
   };
 
+  /* The measuring level: what to look at next. */
+  function measureFix(d, i) {
+    var e = ends(i);
+    if (d.swapped) return 'Rise is the up-and-down distance and run is the left-and-right distance. Yours are the other way round.';
+    if (d.slopeCode === 'sign') return 'The sizes are right. Check the signs: up and right are positive, down and left are negative.';
+    if (d.correct.undef) return 'This leg goes straight up and down, so its run is 0.';
+    if (d.correct.n === 0) return 'This leg is flat, so its rise is 0.';
+    return 'Measure from ' + (e.from.kind === 'laser' ? 'the Laser' : e.from.name) + ' to ' + (e.to.kind === 'target' ? 'the Target' : e.to.name) +
+      ': start exactly on one and let go exactly on the other.';
+  }
+
   /* What to look at next. One thing at a time: the formula first, then the arithmetic. */
-  function fixNote(diag) {
+  function fixNote(diag, i) {
+    if (M()) return measureFix(diag, i);
     if (!diag.formula.ok) return FORMULA_FIX[diag.formula.code] || FORMULA_FIX['wrong-numbers'];
     var v = diag.values;
     switch (diag.slopeCode) {
@@ -244,7 +286,7 @@
   /* Large text: the grid's name tags drop their coordinates (at 18 point they would
      cover the grid), and the points are listed under the grid instead. */
   function renderPoints() {
-    var host = $('pointsList'), show = settings.large && settings.coords && !!st.puzzle;
+    var host = $('pointsList'), show = settings.large && settings.coords && !!st.puzzle && !M();
     host.hidden = !show;
     if (!show) return;
     host.textContent = '';
@@ -259,7 +301,7 @@
 
   /* ── state helpers ───────────────────────────────────────────────────── */
 
-  function diag(i) { return P.diagnose(st.puzzle, i, st.entries[i]); }
+  function diag(i) { return M() ? P.diagnoseMeasure(st.puzzle, i, st.entries[i]) : P.diagnose(st.puzzle, i, st.entries[i]); }
   /* Version B: a wall (or another point) stands on leg i, so no slope can get the beam along it. */
   function blocked(i) { return B && !!st.sight[i] && !st.sight[i].clear; }
   function blockerName(i) {
@@ -277,6 +319,10 @@
     return -1;
   }
   function firstEmptyField(i) {
+    if (M()) {
+      var rise = P.parseInteger(st.entries[i].rise), run = P.parseInteger(st.entries[i].run);
+      return rise === null ? 'rise' : run === null || (rise === 0 && run === 0) ? 'run' : '';
+    }
     for (var k = 0; k < FIELDS.length; k++) {
       var f = FIELDS[k], val = st.entries[i][f];
       if (f !== 'slope') { if (P.parseInteger(val) === null) return f; continue; }
@@ -312,6 +358,13 @@
     $('hudStreak').textContent = lv.streak;
     $('hudBest').textContent = lv.best;
     $('hudShots').textContent = st.shots;
+    var sel = $('levelSelect');
+    Array.prototype.forEach.call(sel.options, function (o) {
+      var oid = Number(o.value), ok = unlocked(oid);
+      o.disabled = !ok;
+      o.textContent = levelInfo(oid).label + (ok ? ': ' + levelInfo(oid).detail : ' (locked)');
+    });
+    sel.value = String(st.level);
     Array.prototype.forEach.call($('levelBtns').querySelectorAll('.lvl'), function (b) {
       var id = Number(b.getAttribute('data-level'));
       b.setAttribute('aria-pressed', String(id === st.level));
@@ -325,6 +378,13 @@
 
   /* What a leg tab says. `slope` is set when the tab shows the typed slope, which is
      drawn stacked if it is a fraction. */
+  // "Mirror A" in a form the narrow layouts can shorten to "A" (still read out in full).
+  function pointName(host, node) {
+    host.textContent = '';
+    if (node.kind === 'mirror') { host.appendChild(el('span', 'nm-long', 'Mirror ')); host.appendChild(document.createTextNode(node.short)); }
+    else host.textContent = node.name;
+  }
+
   function chipState(i) {
     var leg = st.legs[i], d = diag(i), t = typedSlope(st.entries[i].slope);
     if (blocked(i)) {
@@ -341,6 +401,8 @@
   function renderChips() {
     var host = $('legChips');
     var n = st.puzzle.legs.length;
+    host.style.setProperty('--legs', n);
+    host.setAttribute('data-legs', n);
     if (host.children.length !== n) {
       host.textContent = '';
       for (var k = 0; k < n; k++) {
@@ -360,10 +422,13 @@
       var btn = host.children[i].firstChild, e = ends(i), cs = chipState(i);
       btn.className = 'chip ' + cs.cls;
       btn.setAttribute('aria-pressed', String(i === st.active));
-      btn.children[0].textContent = 'Leg ' + (i + 1);
+      btn.children[0].textContent = '';
+      btn.children[0].appendChild(el('span', 'chip-leg', 'Leg '));
+      btn.children[0].appendChild(document.createTextNode(String(i + 1)));
       btn.children[1].textContent = e.from.short + ' \u2192 ' + e.to.short;
       btn.children[2].textContent = ', ' + e.from.name + ' to ' + e.to.name + ', ';
       btn.children[3].textContent = '';
+      btn.children[3].classList.toggle('is-undef', !!cs.slope && cs.slope.say === 'undefined');
       btn.children[3].appendChild(el('span', '', cs.text));
       if (cs.slope) btn.children[3].appendChild(cs.slope.node);
       btn.children[4].textContent = cs.say;
@@ -375,18 +440,19 @@
     var cut = blocked(st.active) && st.phase !== 'won';
     var show = cut || (!!leg.msg && st.phase !== 'won');
     box.hidden = !show;
+    box.classList.toggle('closed', !st.msgOpen);       // only matters where it lies over the pad
     $('slopeHelp').hidden = show || keypadOn();   // a message, or the pad's own keys, take the hint's place
     if (!show) return;
     if (cut) {                               // Version B: nothing to work out until the leg is clear
       var e = ends(st.active), movable = [e.from, e.to].filter(function (n) { return n.kind === 'mirror'; });
-      box.className = 'leg-msg miss';
+      box.className = 'leg-msg miss' + (st.msgOpen ? '' : ' closed');
       $('legMsgHead').textContent = 'Leg ' + (st.active + 1) + ' runs into ' + blockerName(st.active) + '.';
       $('legMsgBody').textContent = 'Move ' + movable.map(function (n) { return n.name; }).join(' or ') +
         ' until the dotted line is clear. Choose the mirror in the list above, then a new grid point.';
       $('workBtn').hidden = true; $('workOut').hidden = true;
       return;
     }
-    box.className = 'leg-msg ' + leg.msg.tone;
+    box.className = 'leg-msg ' + leg.msg.tone + (st.msgOpen ? '' : ' closed');
     $('legMsgHead').textContent = leg.msg.head;
     var body = $('legMsgBody');
     body.textContent = leg.msg.body;
@@ -409,12 +475,28 @@
     card.classList.toggle('locked', leg.state === 'hit');
     card.classList.toggle('cut', blocked(i));
     $('legTitle').textContent = 'Leg ' + (i + 1) + ': ' + e.from.name + ' to ' + e.to.name;
-    $('pt1Name').textContent = e.from.name;
-    $('pt2Name').textContent = e.to.name;
+    pointName($('pt1Name'), e.from);
+    pointName($('pt2Name'), e.to);
     // With coordinates switched off, the student reads each point from the grid.
     $('pt1Coord').textContent = settings.coords ? coordText(e.from) : '(?, ?)';
     $('pt2Coord').textContent = settings.coords ? coordText(e.to) : '(?, ?)';
     $('pointsNote').hidden = settings.coords;
+    var m = M();
+    card.classList.toggle('measuring', m);
+    $('measure').hidden = !m;
+    if (m) {
+      $('measureHow').textContent = (coarseQuery && coarseQuery.matches ? 'Drag' : 'Click and drag') + ' on the grid from ' +
+        (e.from.kind === 'laser' ? 'the Laser' : e.from.name) + ' to ' + (e.to.kind === 'target' ? 'the Target' : e.to.name) + '.';
+      M_FIELDS.forEach(function (f) {
+        var box = inputs[f];
+        box.value = entry[f];
+        box.readOnly = isLocked;
+        box.setAttribute('inputmode', keypadOn() ? 'none' : 'numeric');
+        box.classList.toggle('mark', !!leg.marks.slope);
+        if (leg.marks.slope) box.setAttribute('aria-invalid', 'true'); else box.removeAttribute('aria-invalid');
+      });
+      renderMeasureOut();
+    }
     FIELDS.concat('slopeD').forEach(function (f) {
       var box = inputs[f], key = f === 'slopeD' ? 'slope' : f;
       if (key !== 'slope') box.value = entry[f];
@@ -428,6 +510,15 @@
     renderUndef();
     $('undefBtn').disabled = isLocked;
     renderMessage();
+  }
+
+  /* The measuring level: a run of 0 is spelled out, since rise over 0 is not a number. */
+  function renderMeasureOut() {
+    var d = diag(st.active), out = $('measureOut');
+    out.textContent = '';
+    if (!(d.complete && d.slope.undef)) return;
+    out.appendChild(el('span', 'f-eq', '='));
+    out.appendChild(el('span', 'm-undef', 'undefined'));
   }
 
   function renderUndef() {
@@ -469,7 +560,7 @@
     if (firing) hint = 'The beam is on its way.';
     else if (all) hint = st.shots ? 'All ' + n + ' slopes ready. Fire again.' : 'All ' + n + ' slopes ready. Fire when you are.';
     else if (blocked(firstIncomplete(0))) hint = 'Leg ' + (firstIncomplete(0) + 1) + ' runs into ' + blockerName(firstIncomplete(0)) + '. Move a mirror first.';
-    else hint = ready + ' of ' + n + ' slopes ready. Leg ' + (firstIncomplete(0) + 1) + ' still needs its formula.';
+    else hint = ready + ' of ' + n + ' slopes ready. Leg ' + (firstIncomplete(0) + 1) + (M() ? ' still needs measuring.' : ' still needs its formula.');
     $('fireHint').textContent = hint;
   }
 
@@ -480,11 +571,48 @@
     $('legCard').hidden = won || planning;
     $('fireRow').hidden = won || planning;
     $('result').hidden = !won;
-    $('keypad').hidden = won || planning || !keypadOn();
+    $('keypad').hidden = won || planning || !keypadOn() || M();
   }
 
   function renderAll() {
     renderHud(); renderTray(); renderChips(); renderCard(); renderFire(); renderPanels();
+    scheduleFit();
+  }
+
+  /* ── one screen ──────────────────────────────────────────────────────────
+     Regular play should never need scrolling (Dr. Cole, 2026-12-19). The style sheet
+     makes everything around the grid as compact as the screen calls for; this gives the
+     grid whatever height is left, as a square. If that would be too small to use, the
+     grid keeps a least size and the page scrolls after all. */
+  var fitQueued = false, MIN_GRID = 200;
+  function scheduleFit() {
+    if (fitQueued) return;
+    fitQueued = true;
+    (window.requestAnimationFrame || window.setTimeout)(function () { fitQueued = false; fitScreen(); });
+  }
+  function fitScreen() {
+    var wrap = $('boardWrap'), stage = wrap.parentNode, aim = $('aim'), app = wrap.closest ? wrap.closest('.app') : document.body;
+    var root = document.documentElement;
+    var sr = stage.getBoundingClientRect(), ar = aim.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+    var stacked = ar.top >= sr.bottom - 2;
+    root.classList.toggle('stacked', stacked);
+    aim.style.setProperty('--fire-h', ($('fireRow').hidden ? 0 : $('fireRow').offsetHeight) + 'px');
+    var vh = window.innerHeight, colW = Math.floor(stage.clientWidth);
+    var cs = window.getComputedStyle(app), gap = parseFloat(window.getComputedStyle(aim.parentNode).rowGap) || 0;
+    var pad = parseFloat(cs.paddingBottom) || 0;
+    var below = (sr.bottom - wr.bottom) + pad + (stacked ? ar.height + gap : 0);
+    var room = Math.floor(vh - (wr.top + window.pageYOffset) - below);
+    // Large text rarely fits one screen: 18 point type needs the room. Unless it truly
+    // does (a big monitor), the grid keeps the size the style sheet gives it and the page
+    // scrolls, rather than a squeezed grid on a page that scrolls anyway.
+    if (settings.large && (stacked || room < 380 || ar.bottom + window.pageYOffset + pad > vh + 1)) {
+      wrap.style.removeProperty('--fit'); root.classList.remove('fits'); return;
+    }
+    // Too little room even for a small grid (a very short phone): the grid keeps its
+    // least size and the page scrolls by what is left over.
+    var size = Math.min(colW, Math.max(MIN_GRID, room));
+    root.classList.toggle('fits', room >= MIN_GRID);
+    if (Math.abs(size - wr.width) >= 1 || !wrap.style.getPropertyValue('--fit')) wrap.style.setProperty('--fit', size + 'px');
   }
 
   /* ── the banner over the grid ────────────────────────────────────────── */
@@ -568,14 +696,17 @@
 
   function selectLeg(i, focus) {
     st.active = i;
+    st.msgOpen = true;
     board.setActive(i);
     board.setReview(st.phase === 'won' || st.legs[i].work ? i : -1);
     renderChips(); renderCard();
     if (st.phase === 'won') {
+      board.setSegment(null);
       Array.prototype.forEach.call($('resultList').children, function (li, k) { li.classList.toggle('on', k === i); });
       return;
     }
-    st.lastField = firstEmptyField(i) || 'slope';
+    board.setSegment(M() ? st.entries[i].seg : null);
+    st.lastField = firstEmptyField(i) || (M() ? 'run' : 'slope');
     if (focus) focusField(st.lastField);
   }
 
@@ -584,7 +715,7 @@
     var f = firstEmptyField(st.active);
     if (f && !locked(st.active)) { focusField(f, true); return; }
     var next = firstIncomplete((st.active + 1) % st.puzzle.legs.length);
-    if (next >= 0) { selectLeg(next, false); focusField(firstEmptyField(next) || 'slope', true); return; }
+    if (next >= 0) { selectLeg(next, false); focusField(firstEmptyField(next) || (M() ? 'run' : 'slope'), true); return; }
     $('fireBtn').focus();
   }
 
@@ -663,6 +794,96 @@
     else if (ev.key === 'Backspace' && inputs.slopeD.value === '' && !locked(st.active)) { ev.preventDefault(); unsplitSlope(); }
   });
 
+  /* ── the measuring level ─────────────────────────────────────────────── */
+
+  /* A leg's slope there is its rise over its run, exactly as measured. */
+  function syncMeasure(entry) {
+    var rise = P.parseInteger(entry.rise), run = P.parseInteger(entry.run);
+    entry.slope = rise === null || run === null || (rise === 0 && run === 0) ? '' : rise + '/' + run;
+  }
+  function measureChanged(i, was) {
+    var leg = st.legs[i];
+    if (leg.state !== 'open') leg.state = 'open';
+    if (leg.marks.slope) {
+      leg.marks = {};
+      M_FIELDS.forEach(function (f) { inputs[f].classList.remove('mark'); inputs[f].removeAttribute('aria-invalid'); });
+    }
+    if (was === false && complete(i)) Sound.play('arm');
+    updateAim(); renderMeasureOut(); renderChips(); renderFire();
+  }
+  /* A rise or run box was typed in: the other way to measure, for a keyboard. */
+  function onMeasureInput(f) {
+    var i = st.active, entry = st.entries[i];
+    if (locked(i)) { inputs[f].value = entry[f]; return; }
+    var val = cleanInt(inputs[f].value), was = complete(i);
+    if (inputs[f].value !== val) inputs[f].value = val;
+    entry[f] = val;
+    entry.seg = null;                        // typed, so no measurement to draw
+    board.setSegment(null);
+    syncMeasure(entry);
+    measureChanged(i, was);
+  }
+  M_FIELDS.forEach(function (f) {
+    var box = inputs[f];
+    box.addEventListener('input', function () { onMeasureInput(f); });
+    box.addEventListener('focus', function () { st.lastField = f; });
+    box.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); advance(); }
+      else if (ev.key === 'ArrowDown' && f === 'rise') { ev.preventDefault(); focusField('run', true); }
+      else if (ev.key === 'ArrowUp' && f === 'run') { ev.preventDefault(); focusField('rise', true); }
+    });
+  });
+
+  /* The grid's measuring tool moved. Each change ticks; letting go keeps the measurement
+     for this leg and moves on to the next leg that still needs one. */
+  var measureTimer = 0, wasMeasured = null;   // was this leg complete before the drag began?
+  board.onMeasure(function (m) {
+    if (!M() || st.phase !== 'aim') return;
+    var i = st.active, entry = st.entries[i];
+    if (m.cancelled || locked(i)) { wasMeasured = null; board.setSegment(entry.seg); return; }
+    if (m.anchor !== undefined) {            // the first of two taps, or that tap taken back
+      Sound.play('click');
+      if (m.anchor) announce('Start point ' + sayNum(m.anchor.x) + ', ' + sayNum(m.anchor.y) + '. Now choose the end point.');
+      else { board.setSegment(entry.seg); announce('Start point cleared.'); }
+      return;
+    }
+    window.clearTimeout(measureTimer);
+    if (wasMeasured === null) wasMeasured = complete(i);
+    var was = wasMeasured;
+    if (m.done) wasMeasured = null;
+    entry.rise = String(m.rise); entry.run = String(m.run);
+    entry.seg = { ax: m.ax, ay: m.ay, bx: m.bx, by: m.by };
+    syncMeasure(entry);
+    inputs.rise.value = entry.rise; inputs.run.value = entry.run;
+    Sound.play('click');
+    measureChanged(i, m.done ? was : null);
+    if (!m.done) return;
+    var d = diag(i);
+    announce('Rise ' + sayNum(m.rise) + ', run ' + sayNum(m.run) + '.' + (d.complete ? ' Slope ' + (d.slope.undef ? 'undefined' : sayNum(m.rise) + ' over ' + sayNum(m.run)) + '.' : ''));
+    if (!d.complete) return;
+    var next = firstIncomplete((i + 1) % st.puzzle.legs.length);
+    if (next >= 0 && next !== i) {
+      measureTimer = window.setTimeout(function () { if (M() && st.phase === 'aim' && st.active === i) selectLeg(next, false); }, reduced() ? 250 : 650);
+    }
+  });
+
+  /* The message goes away when the student says so, or starts typing again. Choosing the
+     leg's tab brings it back. */
+  function closeMessage() {
+    if (!st.msgOpen) return;
+    st.msgOpen = false;
+    $('legMsg').classList.add('closed');
+    scheduleFit();
+  }
+  $('msgHide').addEventListener('click', function () {
+    closeMessage();
+    if (mayFocusBox() && st.phase === 'aim') focusField(st.lastField, true);
+  });
+  Object.keys(inputs).forEach(function (f) {
+    inputs[f].addEventListener('pointerdown', closeMessage);
+    inputs[f].addEventListener('keydown', function (ev) { if (ev.key.length === 1 || ev.key === 'Backspace') closeMessage(); });
+  });
+
   $('undefBtn').addEventListener('click', function () {
     if (locked(st.active)) return;
     var sl = P.parseSlope(st.entries[st.active].slope);
@@ -694,6 +915,7 @@
   }
   function padPress(key) {
     if (st.phase !== 'aim') return;
+    closeMessage();
     if (key === 'next') { Sound.play('tick'); advance(); return; }
     if (locked(st.active)) return;
     var f = st.lastField || 'y2', box = inputs[f];
@@ -734,9 +956,9 @@
       announce('Not ready to fire. Leg ' + (missing + 1) + ' runs into ' + blockerName(missing) + '. Move a mirror until the path is clear.');
       return;
     }
-    focusField(firstEmptyField(missing) || 'slope', true);
+    if (!M() || mayFocusBox()) focusField(firstEmptyField(missing) || (M() ? 'run' : 'slope'), true);
     ensureVisible($('legCard'));
-    announce('Not ready to fire. Leg ' + (missing + 1) + ' still needs its formula and slope.');
+    announce('Not ready to fire. Leg ' + (missing + 1) + (M() ? ' still needs its rise and run measured.' : ' still needs its formula and slope.'));
   }
 
   function fire() {
@@ -781,6 +1003,7 @@
     var won = last.outcome === 'hit' && last.leg === n - 1;
     var slips = 0;
 
+    st.msgOpen = true;
     steps.forEach(function (step) {
       var i = step.leg, leg = st.legs[i], d = diag(i), e = ends(i);
       if (step.outcome === 'hit') {
@@ -808,7 +1031,7 @@
       } else {
         head = (step.near ? 'So close! ' : '') + 'Leg ' + (i + 1) + (step.near ? ' just missed ' : ' missed ') + e.to.name + '.';
       }
-      leg.msg = { tone: 'miss', head: head, body: aimNote(i, d.slope) + ' ' + fixNote(d), near: !!step.near, short: aimNote(i, d.slope) };
+      leg.msg = { tone: 'miss', head: head, body: aimNote(i, d.slope) + ' ' + fixNote(d, i), near: !!step.near, short: aimNote(i, d.slope) };
       if (step.aimed) {                      // the slope was right; the way was not clear
         leg.marks = {};
         leg.msg.body = 'Your slope is right, but the way is not clear. Move a mirror.';
@@ -826,7 +1049,7 @@
     showBanner('miss', leg.msg.near ? 'So close!' : 'Missed', 'Leg ' + (i + 1) + ': fix it and fire again');
     selectLeg(i, false);
     renderAll();
-    var marked = FIELDS.filter(function (f) { return leg.marks[f]; })[0] || 'slope';
+    var marked = M() ? 'rise' : FIELDS.filter(function (f) { return leg.marks[f]; })[0] || 'slope';
     focusField(marked);
     describeBoard('Last shot: ' + leg.msg.head);
     announce(leg.msg.head + ' ' + leg.msg.body + ' Everything you typed is still here. Fix leg ' + (i + 1) + ' and fire again.');
@@ -894,6 +1117,9 @@
       host.appendChild(li);
     }
 
+    // Stacked under the grid, the result takes the formula's place at the same height,
+    // so the grid does not change size in the middle of the celebration.
+    $('aim').style.minHeight = document.documentElement.classList.contains('stacked') ? $('aim').offsetHeight + 'px' : '';
     refreshSight();
     showBanner('win', 'Target hit!', opened ? levelInfo(nextId).label + ' unlocked!' : '', stars);
     selectLeg(0, false);                     // the result opens on leg 1's rise and run
@@ -910,14 +1136,18 @@
     var seen = 0;
     LEVEL_IDS.forEach(function (id) { seen += progress.levels[id].hits; });
     // The very first puzzle a student meets has no zero or undefined slope in it.
-    var gentle = seen === 0 && st.level === 1 ? { special: 'none' } : null;
+    var gentle = seen === 0 && st.level <= 1 ? { special: 'none' } : null;
     st.puzzle = B ? P.generateB(st.level, Math.random, gentle) : P.generate(st.level, Math.random, gentle);
     resetLegs();
-    st.active = 0; st.shots = 0; st.phase = 'aim'; st.lastField = 'y2';
+    st.active = 0; st.shots = 0; st.phase = 'aim'; st.lastField = M() ? 'rise' : 'y2';
     st.placing = -1; st.cursor = null; st.goNext = 0;
+    window.clearTimeout(measureTimer);
+    $('aim').style.minHeight = '';
+    st.msgOpen = true;
     hideBanner();
     board.setPuzzle(st.puzzle);
-    board.setShowCoords(settings.coords);
+    board.setMeasure(M());
+    board.setShowCoords(settings.coords && !M());     // measuring is counting squares, not reading coordinates
     board.setPlacing(false);
     if (B && !st.puzzle.ready) { st.placing = 0; board.setPlacing(true); }   // straight to placing Mirror A
     refreshSight();
@@ -928,11 +1158,11 @@
     if (focus) {
       announce('New puzzle. ' + $('mission').textContent);
       if (B && !st.puzzle.ready) $('trayList').children[0].focus({ preventScroll: true });
-      else focusField('y2');
+      else focusField(M() ? 'rise' : 'y2');
     }
   }
 
-  function blankEntry() { return { y2: '', y1: '', x2: '', x1: '', slope: '' }; }
+  function blankEntry() { return { y2: '', y1: '', x2: '', x1: '', slope: '', rise: '', run: '', seg: null }; }
   function blankLeg() { return { state: 'open', misses: 0, marks: {}, msg: null, work: false }; }
   function resetLegs() {
     st.entries = st.puzzle.legs.map(blankEntry);
@@ -941,7 +1171,12 @@
 
   function setMission() {
     var p = st.puzzle, text;
-    if (B && !p.need) text = 'No mirrors needed. Aim the laser straight at the Target.';
+    if (M()) {
+      text = p.legs.length === 1
+        ? 'Measure the rise and the run from the Laser to the Target, then fire.'
+        : 'Measure the rise and the run of each leg, then fire.';
+    }
+    else if (B && !p.need) text = 'No mirrors needed. Aim the laser straight at the Target.';
     else if (B && !p.ready) {
       text = (p.walls.length === 1 ? 'A wall blocks' : 'Walls block') + ' the straight shot. Place ' +
         (p.need === 1 ? 'a mirror' : p.need + ' mirrors') + ' so the beam can bounce its way to the Target.';
@@ -956,7 +1191,9 @@
 
   function unlocked(id) {
     var k = LEVEL_IDS.indexOf(id);
-    return !B || k <= 0 || settings.unlock || progress.levels[LEVEL_IDS[k - 1]].hits >= P.UNLOCK_HITS;
+    if (!B || k <= 0 || settings.unlock || progress.levels[LEVEL_IDS[k - 1]].hits >= P.UNLOCK_HITS) return true;
+    // A stage already played stays open, whatever has been added in front of it since.
+    return LEVEL_IDS.slice(k).some(function (later) { return progress.levels[later].hits > 0; });
   }
 
   function buildStages() {
@@ -1169,14 +1406,16 @@
     $('largeBtn').setAttribute('aria-pressed', String(settings.large));
     $('setLarge').checked = settings.large;
     board.setReduced(reduced());
-    board.setShowCoords(settings.coords);
+    board.setShowCoords(settings.coords && !M());
     document.documentElement.classList.toggle('reduced', reduced());
+    document.documentElement.classList.toggle('pad-on', keypadOn());
     $('setSound').checked = settings.sound;
     $('setMotion').checked = reduced();
     $('setCoords').checked = settings.coords;
     $('setKeypad').checked = keypadOn();
     $('setUnlock').checked = settings.unlock;
     if (st.puzzle) { renderHud(); renderTray(); renderCard(); renderPanels(); renderPoints(); }
+    scheduleFit();
   }
   function bindSetting(id, key) {
     $(id).addEventListener('change', function () {
@@ -1259,6 +1498,16 @@
     newPuzzle(false);
     announce(levelInfo(id).label + ', ' + levelInfo(id).detail + '. ' + $('mission').textContent);
   });
+  $('levelSelect').addEventListener('change', function () {
+    var id = Number(this.value);
+    if (id === st.level || !unlocked(id)) { this.value = String(st.level); return; }
+    st.level = id;
+    progress.level = id;
+    saveProgress();
+    Sound.play('tick');
+    newPuzzle(false);
+    announce(levelInfo(id).label + ', ' + levelInfo(id).detail + '. ' + $('mission').textContent);
+  });
   board.onPick(function (node) {
     if (st.phase === 'firing') return;
     selectLeg(Math.min(node, st.puzzle.legs.length - 1), false);
@@ -1270,13 +1519,26 @@
     buildStages();
     while (!unlocked(st.level)) st.level = LEVEL_IDS[LEVEL_IDS.indexOf(st.level) - 1];
   }
+  LEVELS.forEach(function (L) {
+    var o = el('option', '', L.label + ': ' + L.detail);
+    o.value = String(L.id);
+    $('levelSelect').appendChild(o);
+  });
+  if (B) $('levelSelect').setAttribute('aria-label', 'Stage');
   buildKeypad();
   applySettings();
   newPuzzle(false);
   renderKeypadState();
-  if (window.ResizeObserver) new ResizeObserver(function () { board.resize(); }).observe($('boardWrap'));
-  window.addEventListener('resize', function () { board.resize(); });
+  if (window.ResizeObserver) {
+    new ResizeObserver(function () { board.resize(); }).observe($('boardWrap'));
+    var watch = new ResizeObserver(scheduleFit);
+    [$('aim'), document.querySelector('header.bar'), $('pointsList')].forEach(function (n) { if (n) watch.observe(n); });
+  }
+  window.addEventListener('resize', function () { board.resize(); scheduleFit(); });
+  if (window.visualViewport && window.visualViewport.addEventListener) window.visualViewport.addEventListener('resize', scheduleFit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleFit);
   board.resize();
+  fitScreen();
 
   SL.App = { state: st, mode: MODE, board: board };   // for the browser tests only
 })(window.SlopeLaser = window.SlopeLaser || {});

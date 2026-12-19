@@ -614,8 +614,10 @@ module.exports = {
       // checks the puzzle generator, the answer checking and the colour contrast.
       payload: 'apps/slope-laser/index.html',
       // Two columns from 880px: the grid (a square as tall as the frame allows) beside
-      // the formula card. The Fire button sticks to the bottom of the frame, so a
-      // 645px frame (a 768px Chromebook screen) never hides it.
+      // the formula card. The app sizes its own grid to the height it is given (fitScreen
+      // in src/app.js), so a round fits a 645px frame (a 768px Chromebook screen) with no
+      // scrolling. At phone width the site's frame is shorter than that needs: there the
+      // page points to "Open full screen".
       frame: { height: 'clamp(640px, 84vh, 960px)' },
 
       // progress-b belongs to Version B (apps/slope-laser/index.html?mode=b), which is in the
@@ -630,6 +632,9 @@ module.exports = {
       // more and checked for clipping, overlap and sideways scroll on 208 screens (eight
       // sizes from 375 px to 1920 px, both versions), again with the device text size at
       // 125% and 150%; axe with large text on. The text on the grid was checked by eye.
+      // Measure level and the one-screen layout, 2026-12-19, same browser: axe on five
+      // Measure screens; dragging, tapping and typing a measurement; and 208 screens
+      // measured for anything below the bottom edge (it fits except at 375x548).
       a11y: {
         keyboard: 'full',
         liveRegion: true,
@@ -646,7 +651,12 @@ module.exports = {
           'misses are marked with ✓ and ✗ and with text as well as colour, the leg colours ' +
           'are backed by numbers and names, nothing is timed, and reduced motion (from ' +
           'your system or from Settings) shows the beam all at once with no sparks or ' +
-          'shake. An on-screen number pad covers touch screens and classroom boards. A ' +
+          'shake. An on-screen number pad covers touch screens and classroom boards. The ' +
+          'Measure level is played by dragging on the grid, or tapping two points, and ' +
+          'can be done without either: the rise and the run have their own boxes to type ' +
+          'in, and each measurement is announced in words. On a phone the feedback for a ' +
+          'miss lies over the number pad until Hide or a box is tapped, and the leg tab ' +
+          'brings it back. A ' +
           'Large text switch on the first screen, and in Settings, makes every word and ' +
           'number at least 18 point (24 px), on the grid as well, and is remembered. Sizes ' +
           'follow the text size set on the device, so a larger setting there makes them ' +
@@ -660,7 +670,8 @@ module.exports = {
           'them. And it has been checked with automated tests (axe) and a keyboard-only ' +
           'round in one browser, not yet with a real screen reader. Large text has been ' +
           'measured and looked at in that one browser, not yet tried by a student with ' +
-          'low vision, with a screen magnifier, or on a real phone.',
+          'low vision, with a screen magnifier, or on a real phone. With large text on, ' +
+          'a round does not fit on one screen and the page scrolls.',
       },
 
       og: {

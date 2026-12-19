@@ -22,15 +22,19 @@
       <span class="mode-tag" data-only="b">Version B</span>
     </div>
     <div class="levels" id="levelBtns" role="group" aria-label="Level">
-      <button type="button" class="lvl" data-level="1" aria-pressed="true"><span class="lvl-n">Level 1</span><span class="lvl-d">1 mirror</span></button>
+      <button type="button" class="lvl" data-level="0" aria-pressed="false"><span class="lvl-n">Measure</span><span class="lvl-d">Rise and run</span></button>
+      <button type="button" class="lvl" data-level="1" aria-pressed="false"><span class="lvl-n">Level 1</span><span class="lvl-d">1 mirror</span></button>
       <button type="button" class="lvl" data-level="2" aria-pressed="false"><span class="lvl-n">Level 2</span><span class="lvl-d">2 mirrors</span></button>
       <button type="button" class="lvl" data-level="3" aria-pressed="false"><span class="lvl-n">Level 3</span><span class="lvl-d">3 mirrors</span></button>
     </div>
     <!-- Large text: every word and number at least 18 point, on the grid as well. On the
          start screen, not buried in Settings, for the student who needs it to read Settings. -->
-    <button type="button" class="btn large-btn" id="largeBtn" aria-pressed="false"><span class="large-aa" aria-hidden="true">A<b>A</b></span> Large text</button>
-    <button type="button" class="btn" id="howBtn" aria-haspopup="dialog">How to play</button>
-    <button type="button" class="btn" id="settingsBtn" aria-haspopup="dialog">Settings</button>
+    <!-- A phone has no room for the row of level buttons: there the same choice is this
+         one menu, which the script fills in and keeps in step with the buttons. -->
+    <select class="lvl-select" id="levelSelect" aria-label="Level"></select>
+    <button type="button" class="btn large-btn" id="largeBtn" aria-pressed="false"><span class="large-aa" aria-hidden="true">A<b>A</b></span> <span class="btn-txt">Large text</span></button>
+    <button type="button" class="btn" id="howBtn" aria-haspopup="dialog"><span class="btn-ico" aria-hidden="true">?</span><span class="btn-txt">How to play</span></button>
+    <button type="button" class="btn" id="settingsBtn" aria-haspopup="dialog"><span class="btn-ico" aria-hidden="true">&#9881;&#xFE0E;</span><span class="btn-txt">Settings</span></button>
   </header>
 
   <main id="main" tabindex="-1">
@@ -44,7 +48,7 @@
           <p class="stat"><span class="stat-k">Streak</span> <span class="stat-v" id="hudStreak">0</span></p>
           <p class="stat"><span class="stat-k">Best</span> <span class="stat-v" id="hudBest">0</span></p>
           <p class="stat"><span class="stat-k">Shots</span> <span class="stat-v" id="hudShots">0</span></p>
-          <button type="button" class="btn" id="newBtn">New puzzle</button>
+          <button type="button" class="btn" id="newBtn">New<span class="btn-txt"> puzzle</span></button>
         </div>
         <div class="board-wrap" id="boardWrap">
           <canvas id="board" role="img" aria-label="Coordinate grid"></canvas>
@@ -60,7 +64,7 @@
       </section>
 
       <!-- ============================ AIMING ============================== -->
-      <section class="aim" aria-labelledby="aimH">
+      <section class="aim" id="aim" aria-labelledby="aimH">
         <h2 class="sr-only" id="aimH">Aim the laser</h2>
         <p class="mission" id="mission"></p>
 
@@ -89,6 +93,33 @@
             </div>
           </dl>
           <p class="hint" id="pointsNote" hidden>Coordinates are hidden. Read each point from the grid.</p>
+
+          <!-- The measuring level: no coordinates and no formula boxes. The student drags
+               on the grid from one end of the leg to the other, and the tool fills in
+               these two boxes. They can be typed in as well, which is the keyboard's way. -->
+          <div class="measure" id="measure" hidden>
+            <p class="measure-how" id="measureHow"></p>
+            <div class="formula mformula" id="mformula" role="group" aria-labelledby="legTitle" aria-describedby="measureHelp">
+              <span class="f-part">
+                <i class="f-m" aria-hidden="true">m</i><span class="f-eq" aria-hidden="true">=</span>
+                <span class="frac">
+                  <span class="frac-row top">
+                    <span class="cell"><span class="cell-l cell-word" aria-hidden="true">rise</span>
+                      <input class="box" id="inRise" data-field="rise" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off"
+                             spellcheck="false" maxlength="3" aria-label="Rise, top box"></span>
+                  </span>
+                  <span class="frac-bar" aria-hidden="true"></span>
+                  <span class="frac-row bottom">
+                    <span class="cell">
+                      <input class="box" id="inRun" data-field="run" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off"
+                             spellcheck="false" maxlength="3" aria-label="Run, bottom box"><span class="cell-l cell-word" aria-hidden="true">run</span></span>
+                  </span>
+                </span>
+              </span>
+              <span class="f-part f-answer m-out" id="measureOut"></span>
+            </div>
+            <p class="hint" id="measureHelp">Up and right are positive. Down and left are negative. You can also tap one point, then the other, or type the two numbers.</p>
+          </div>
 
           <!-- The slope formula, as boxes. Each box keeps its label (y2, y1 above the
                bar; x2, x1 below it) after it is filled in, and has its own spoken name.
@@ -144,7 +175,10 @@
           </div>
           <p class="hint" id="slopeHelp">A whole number or a fraction. Type <kbd>/</kbd> for the fraction bar.</p>
 
+          <!-- Where the grid is stacked on top of the formula (a phone), this sits over the
+               number pad instead of pushing the page longer, and Hide puts it away. -->
           <div class="leg-msg" id="legMsg" hidden>
+            <button type="button" class="btn msg-x" id="msgHide">Hide</button>
             <p class="leg-msg-head" id="legMsgHead"></p>
             <p class="leg-msg-body" id="legMsgBody"></p>
             <button type="button" class="btn ghost" id="workBtn" hidden>Show the work</button>
@@ -193,6 +227,10 @@
         in the list, then a grid point. Dotted lines show the path the beam would take, and a
         cross marks any spot where a wall cuts it. Move a mirror until every leg is clear. The beam
         visits the mirrors in order: A, then B, then C.</li>
+      <li><b>Start by measuring.</b> On the first level, <b>Measure</b>, drag on the grid from one end
+        of a leg to the other. The tool counts the <b>run</b> (across) and the <b>rise</b> (up or down)
+        in whole grid squares, and the slope is rise over run. Tapping one point and then the other
+        works too.</li>
       <li><b>Fill in the slope formula for each leg.</b> Put the two points&rsquo; y-values on top and
         their x-values underneath:
         <span class="how-formula"><i>m</i> = (y<sub>2</sub> &minus; y<sub>1</sub>) / (x<sub>2</sub> &minus; x<sub>1</sub>)</span>

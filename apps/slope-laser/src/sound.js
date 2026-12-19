@@ -211,6 +211,11 @@
       note(c, { type: 'triangle', f: 300, dur: 0.08, vol: 0.12 });
       note(c, { type: 'triangle', f: 300, at: 0.11, dur: 0.08, vol: 0.12 });
     },
+    // The measuring tool moving one grid unit: a soft click, quieter than a button's tick.
+    click: function (c) {
+      note(c, { type: 'triangle', f: 1750, dur: 0.028, vol: 0.05, attack: 0.002 });
+      noise(c, { filter: 'highpass', f: 5000, dur: 0.008, vol: 0.02 });
+    },
     // A button or a level.
     tick: function (c) {
       note(c, { type: 'triangle', f: 740, dur: 0.05, vol: 0.08 });
