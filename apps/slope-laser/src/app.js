@@ -216,18 +216,31 @@
   var FORMULA_FIX = {
     'swapped-xy': 'Rise goes on top: put the y-values in the top row and the x-values underneath.',
     'mixed-order': 'Keep the two points in the same order. Whichever point comes first on top must come first on the bottom.',
-    'wrong-numbers': 'Check the highlighted boxes against the two points.'
+    'wrong-numbers': 'Check the highlighted boxes against the two points.',
+    'measure': 'The rise and run in your boxes are not this leg\u2019s. Measure it again, from one end to the other.'
   };
 
-  /* The measuring level: what to look at next. */
+  /* The measuring level: what to look at next. The measurement first, then the slope
+     made from it. */
   function measureFix(d, i) {
     var e = ends(i);
-    if (d.swapped) return 'Rise is the up-and-down distance and run is the left-and-right distance. Yours are the other way round.';
-    if (d.slopeCode === 'sign') return 'The sizes are right. Check the signs: up and right are positive, down and left are negative.';
-    if (d.correct.undef) return 'This leg goes straight up and down, so its run is 0.';
-    if (d.correct.n === 0) return 'This leg is flat, so its rise is 0.';
-    return 'Measure from ' + (e.from.kind === 'laser' ? 'the Laser' : e.from.name) + ' to ' + (e.to.kind === 'target' ? 'the Target' : e.to.name) +
-      ': start exactly on one and let go exactly on the other.';
+    if (!d.formula.ok) {
+      if (d.swapped) return 'Rise is the up-and-down distance and run is the left-and-right distance. Yours are the other way round.';
+      if (d.measureCode === 'sign') return 'The sizes of your rise and run are right. Check the signs: up and right are positive, down and left are negative.';
+      if (d.correct.undef) return 'This leg goes straight up and down, so its run is 0.';
+      if (d.correct.n === 0) return 'This leg is flat, so its rise is 0.';
+      return 'Measure from ' + (e.from.kind === 'laser' ? 'the Laser' : e.from.name) + ' to ' + (e.to.kind === 'target' ? 'the Target' : e.to.name) +
+        ': start exactly on one and let go exactly on the other.';
+    }
+    switch (d.slopeCode) {
+      case 'zero-for-undefined': return 'Your rise and run are right, and the run is 0. You cannot divide by 0, so this slope is undefined, not 0.';
+      case 'should-be-undefined': return 'Your rise and run are right, and the run is 0. You cannot divide by 0.';
+      case 'undefined-for-zero': return 'Your rise and run are right. It is the rise that is 0, and 0 divided by a number is 0.';
+      case 'not-undefined': return 'Your rise and run are right, and the run is not 0, so this slope is a number.';
+      case 'sign': return 'Your rise and run are right, and so is the size of the slope. Check its sign.';
+      case 'reciprocal': return 'Your rise and run are right, but that slope is run over rise. The rise goes on top.';
+      default: return 'Your rise and run are right. Write rise over run, ' + sayNum(d.rise) + ' over ' + sayNum(d.run) + ', then reduce it carefully.';
+    }
   }
 
   /* What to look at next. One thing at a time: the formula first, then the arithmetic. */
@@ -308,7 +321,32 @@
     var w = st.sight[i];
     return w.by === 'wall' ? 'a wall' : st.puzzle.nodes[w.node].name;
   }
-  function complete(i) { return diag(i).complete && !blocked(i); }
+  /* Ready to fire: every box filled, the slope written in simplest form, the way clear. */
+  function complete(i) { var d = diag(i); return d.complete && d.form.ok && !blocked(i); }
+  /* Everything is typed, but the slope is not in simplest form yet (6 over 4). Fire waits
+     for it and nothing is counted against the student (Dr. Cole, 2026-12-20). */
+  function needsForm(i) { var d = diag(i); return d.complete && !d.form.ok && !blocked(i); }
+  /* What to say about a slope that is not in simplest form. It is about how the slope is
+     written, never about whether it is right. */
+  function formNote(i) {
+    var f = diag(i).form, n = Math.abs(f.n), d = Math.abs(f.d), head = 'Leg ' + (i + 1) + ': ', body;
+    switch (f.code) {
+      case 'zero': head += 'simplify your slope.'; body = '0 divided by any number is 0. Type 0 on its own.'; break;
+      case 'two-negatives': head += 'simplify your slope.'; body = 'A negative divided by a negative is positive. Take off both minus signs' + (n % d === 0 || P.reduce(n, d).d !== d ? ', then reduce.' : '.'); break;
+      case 'minus-bottom': head += 'move the minus sign.'; body = 'Write a negative fraction with its minus sign on the top number, not the bottom' + (f.by > 1 ? ', then reduce.' : '.'); break;
+      case 'whole': head += 'simplify your slope.'; body = f.d === 1 ? 'A number over 1 is just that number. Type it on its own.' : P.fmtNum(f.n) + ' divided by ' + P.fmtNum(f.d) + ' is a whole number. Type the whole number.'; break;
+      case 'mixed': head += 'write one fraction.'; body = 'Type the slope as one fraction, top over bottom, not as a mixed number.'; break;
+      default: head += 'reduce your fraction.'; body = n + ' and ' + d + ' can both be divided by ' + f.by + '. Write the slope in simplest form.';
+    }
+    return { tone: 'warn', head: head, body: body + ' Then fire.', form: true };
+  }
+  /* Put that note on the leg's card. */
+  function askForm(i) {
+    st.legs[i].msg = formNote(i);
+    st.msgOpen = true;
+    renderMessage(); scheduleFit();
+    return st.legs[i].msg;
+  }
   function locked(i) { return st.phase !== 'aim' || st.legs[i].state === 'hit' || blocked(i); }
   function firstIncomplete(from) {
     var n = st.puzzle.legs.length;
@@ -319,18 +357,17 @@
     return -1;
   }
   function firstEmptyField(i) {
+    var entry = st.entries[i];
     if (M()) {
-      var rise = P.parseInteger(st.entries[i].rise), run = P.parseInteger(st.entries[i].run);
-      return rise === null ? 'rise' : run === null || (rise === 0 && run === 0) ? 'run' : '';
+      var rise = P.parseInteger(entry.rise), run = P.parseInteger(entry.run);
+      if (rise === null) return 'rise';
+      if (run === null || (rise === 0 && run === 0)) return 'run';
+    } else {
+      for (var k = 0; k < FIELDS.length - 1; k++) if (P.parseInteger(entry[FIELDS[k]]) === null) return FIELDS[k];
     }
-    for (var k = 0; k < FIELDS.length; k++) {
-      var f = FIELDS[k], val = st.entries[i][f];
-      if (f !== 'slope') { if (P.parseInteger(val) === null) return f; continue; }
-      if (P.parseSlope(val)) continue;
-      var p = slopeParts(val);                 // a fraction with its top typed still needs its bottom
-      return p.frac && /\d/.test(p.num) ? 'slopeD' : 'slope';
-    }
-    return '';
+    if (P.parseSlope(entry.slope)) return '';
+    var p = slopeParts(entry.slope);           // a fraction with its top typed still needs its bottom
+    return p.frac && /\d/.test(p.num) ? 'slopeD' : 'slope';
   }
 
   function cleanInt(s) {
@@ -392,8 +429,14 @@
     }
     var eq = t && t.say === 'undefined' ? '' : 'm =';     // "m = undefined" does not fit a narrow tab
     if (leg.state === 'hit' && t) return { cls: 'hit', text: ('\u2713 ' + eq).trim(), slope: t, say: 'hit, slope ' + t.say };
-    if (leg.state === 'slip') return { cls: 'slip', text: '\u2713 check formula', say: 'hit, but check the formula' };
+    if (leg.state === 'slip') {
+      return M() ? { cls: 'slip', text: '\u2713 check rise, run', say: 'hit, but check the rise and run' }
+        : { cls: 'slip', text: '\u2713 check formula', say: 'hit, but check the formula' };
+    }
     if (leg.state === 'miss') return { cls: 'miss', text: '\u2717 missed', say: 'missed' };
+    if (d.complete && t && !d.form.ok) {     // typed, but not in simplest form: Fire waits
+      return { cls: 'slip', text: d.form.code === 'minus-bottom' ? 'sign' : 'reduce', slope: t, say: 'not in simplest form yet, ' + t.say };
+    }
     if (d.complete && t) return { cls: 'armed', text: eq, slope: t, say: 'ready, slope ' + t.say };
     return { cls: 'todo', text: 'to do', say: 'to do' };
   }
@@ -442,6 +485,7 @@
     box.hidden = !show;
     box.classList.toggle('closed', !st.msgOpen);       // only matters where it lies over the pad
     $('slopeHelp').hidden = show || keypadOn();   // a message, or the pad's own keys, take the hint's place
+    $('measureHelp').hidden = !M() || show || keypadOn();
     if (!show) return;
     if (cut) {                               // Version B: nothing to work out until the leg is clear
       var e = ends(st.active), movable = [e.from, e.to].filter(function (n) { return n.kind === 'mirror'; });
@@ -485,18 +529,18 @@
     card.classList.toggle('measuring', m);
     $('measure').hidden = !m;
     if (m) {
-      $('measureHow').textContent = (coarseQuery && coarseQuery.matches ? 'Drag' : 'Click and drag') + ' on the grid from ' +
-        (e.from.kind === 'laser' ? 'the Laser' : e.from.name) + ' to ' + (e.to.kind === 'target' ? 'the Target' : e.to.name) + '.';
+      $('measureHow').textContent = (coarseQuery && coarseQuery.matches ? 'Drag' : 'Click and drag') + ' from ' +
+        (e.from.kind === 'laser' ? 'the Laser' : e.from.name) + ' to ' + (e.to.kind === 'target' ? 'the Target' : e.to.name) + ', then type the slope.';
       M_FIELDS.forEach(function (f) {
         var box = inputs[f];
         box.value = entry[f];
         box.readOnly = isLocked;
         box.setAttribute('inputmode', keypadOn() ? 'none' : 'numeric');
-        box.classList.toggle('mark', !!leg.marks.slope);
-        if (leg.marks.slope) box.setAttribute('aria-invalid', 'true'); else box.removeAttribute('aria-invalid');
+        box.classList.toggle('mark', !!leg.marks.measure);
+        if (leg.marks.measure) box.setAttribute('aria-invalid', 'true'); else box.removeAttribute('aria-invalid');
       });
-      renderMeasureOut();
     }
+    $('undefAsk').textContent = m ? 'If the run is 0, the slope is' : 'If the bottom is 0, the slope is';
     FIELDS.concat('slopeD').forEach(function (f) {
       var box = inputs[f], key = f === 'slopeD' ? 'slope' : f;
       if (key !== 'slope') box.value = entry[f];
@@ -510,15 +554,6 @@
     renderUndef();
     $('undefBtn').disabled = isLocked;
     renderMessage();
-  }
-
-  /* The measuring level: a run of 0 is spelled out, since rise over 0 is not a number. */
-  function renderMeasureOut() {
-    var d = diag(st.active), out = $('measureOut');
-    out.textContent = '';
-    if (!(d.complete && d.slope.undef)) return;
-    out.appendChild(el('span', 'f-eq', '='));
-    out.appendChild(el('span', 'm-undef', 'undefined'));
   }
 
   function renderUndef() {
@@ -560,8 +595,16 @@
     if (firing) hint = 'The beam is on its way.';
     else if (all) hint = st.shots ? 'All ' + n + ' slopes ready. Fire again.' : 'All ' + n + ' slopes ready. Fire when you are.';
     else if (blocked(firstIncomplete(0))) hint = 'Leg ' + (firstIncomplete(0) + 1) + ' runs into ' + blockerName(firstIncomplete(0)) + '. Move a mirror first.';
-    else hint = ready + ' of ' + n + ' slopes ready. Leg ' + (firstIncomplete(0) + 1) + (M() ? ' still needs measuring.' : ' still needs its formula.');
+    else hint = ready + ' of ' + n + ' slopes ready. Leg ' + (firstIncomplete(0) + 1) + ' ' + stillNeeds(firstIncomplete(0)) + '.';
     $('fireHint').textContent = hint;
+  }
+
+  /* What leg i is waiting for, in a few words. */
+  function stillNeeds(i) {
+    if (needsForm(i)) return 'needs its slope in simplest form';
+    var f = firstEmptyField(i);
+    if (M()) return f === 'rise' || f === 'run' ? 'still needs measuring' : 'still needs its slope';
+    return f === 'slope' || f === 'slopeD' ? 'still needs its slope' : 'still needs its formula';
   }
 
   function renderPanels() {
@@ -571,7 +614,7 @@
     $('legCard').hidden = won || planning;
     $('fireRow').hidden = won || planning;
     $('result').hidden = !won;
-    $('keypad').hidden = won || planning || !keypadOn() || M();
+    $('keypad').hidden = won || planning || !keypadOn();
   }
 
   function renderAll() {
@@ -737,7 +780,7 @@
       return;
     }
     board.setSegment(M() ? st.entries[i].seg : null);
-    st.lastField = firstEmptyField(i) || (M() ? 'run' : 'slope');
+    st.lastField = firstEmptyField(i) || 'slope';
     if (focus) focusField(st.lastField);
   }
 
@@ -745,8 +788,16 @@
   function advance() {
     var f = firstEmptyField(st.active);
     if (f && !locked(st.active)) { focusField(f, true); return; }
+    // Enter or Next on a slope that is not in simplest form: stay, and say what to do.
+    if (needsForm(st.active) && !locked(st.active)) {
+      var note = askForm(st.active);
+      Sound.play('nudge');
+      focusField(slopeParts(st.entries[st.active].slope).frac ? 'slopeD' : 'slope', true);
+      announce(note.head + ' ' + note.body);
+      return;
+    }
     var next = firstIncomplete((st.active + 1) % st.puzzle.legs.length);
-    if (next >= 0) { selectLeg(next, false); focusField(firstEmptyField(next) || (M() ? 'run' : 'slope'), true); return; }
+    if (next >= 0) { selectLeg(next, false); focusField(firstEmptyField(next) || 'slope', true); return; }
     $('fireBtn').focus();
   }
 
@@ -777,6 +828,7 @@
     var was = complete(i);
     entry[key] = val;
     if (key === 'slope') renderSlope();
+    if (key === 'slope' && leg.msg && leg.msg.form) { leg.msg = null; renderMessage(); scheduleFit(); }
     if (leg.state !== 'open') leg.state = 'open';
     if (leg.marks[key]) {
       leg.marks[key] = false;
@@ -827,20 +879,18 @@
 
   /* ── the measuring level ─────────────────────────────────────────────── */
 
-  /* A leg's slope there is its rise over its run, exactly as measured. */
-  function syncMeasure(entry) {
-    var rise = P.parseInteger(entry.rise), run = P.parseInteger(entry.run);
-    entry.slope = rise === null || run === null || (rise === 0 && run === 0) ? '' : rise + '/' + run;
-  }
+  /* The rise and run are measured (or typed). The slope the student makes of them is
+     typed in the slope box, in simplest form: the game does not do that step for them
+     (Dr. Cole, 2026-12-20). */
   function measureChanged(i, was) {
     var leg = st.legs[i];
     if (leg.state !== 'open') leg.state = 'open';
-    if (leg.marks.slope) {
-      leg.marks = {};
+    if (leg.marks.measure) {
+      leg.marks.measure = false;
       M_FIELDS.forEach(function (f) { inputs[f].classList.remove('mark'); inputs[f].removeAttribute('aria-invalid'); });
     }
     if (was === false && complete(i)) Sound.play('arm');
-    updateAim(); renderMeasureOut(); renderChips(); renderFire();
+    renderChips(); renderFire();
   }
   /* A rise or run box was typed in: the other way to measure, for a keyboard. */
   function onMeasureInput(f) {
@@ -851,7 +901,6 @@
     entry[f] = val;
     entry.seg = null;                        // typed, so no measurement to draw
     board.setSegment(null);
-    syncMeasure(entry);
     measureChanged(i, was);
   }
   M_FIELDS.forEach(function (f) {
@@ -867,7 +916,7 @@
 
   /* The grid's measuring tool moved. Each change ticks; letting go keeps the measurement
      for this leg and moves on to the next leg that still needs one. */
-  var measureTimer = 0, wasMeasured = null;   // was this leg complete before the drag began?
+  var wasMeasured = null;                     // was this leg complete before the drag began?
   board.onMeasure(function (m) {
     if (!M() || st.phase !== 'aim') return;
     var i = st.active, entry = st.entries[i];
@@ -878,24 +927,19 @@
       else { board.setSegment(entry.seg); announce('Start point cleared.'); }
       return;
     }
-    window.clearTimeout(measureTimer);
     if (wasMeasured === null) wasMeasured = complete(i);
     var was = wasMeasured;
     if (m.done) wasMeasured = null;
     entry.rise = String(m.rise); entry.run = String(m.run);
     entry.seg = { ax: m.ax, ay: m.ay, bx: m.bx, by: m.by };
-    syncMeasure(entry);
     inputs.rise.value = entry.rise; inputs.run.value = entry.run;
     Sound.play('click');
     measureChanged(i, m.done ? was : null);
     if (!m.done) return;
-    var d = diag(i);
-    announce('Rise ' + sayNum(m.rise) + ', run ' + sayNum(m.run) + '.' + (d.complete ? ' Slope ' + (d.slope.undef ? 'undefined' : sayNum(m.rise) + ' over ' + sayNum(m.run)) + '.' : ''));
-    if (!d.complete) return;
-    var next = firstIncomplete((i + 1) % st.puzzle.legs.length);
-    if (next >= 0 && next !== i) {
-      measureTimer = window.setTimeout(function () { if (M() && st.phase === 'aim' && st.active === i) selectLeg(next, false); }, reduced() ? 250 : 650);
-    }
+    // Measured: the slope is the student's to write. The slope box is next.
+    var next = !(m.rise === 0 && m.run === 0) && !P.parseSlope(entry.slope);
+    announce('Rise ' + sayNum(m.rise) + ', run ' + sayNum(m.run) + '.' + (next ? ' Now type the slope, rise over run, in simplest form.' : ''));
+    if (next) { st.lastField = 'slope'; if (mayFocusBox()) focusField('slope'); renderKeypadState(); }
   });
 
   /* The message goes away when the student says so, or starts typing again. Choosing the
@@ -949,8 +993,9 @@
     closeMessage();
     if (key === 'next') { Sound.play('tick'); advance(); return; }
     if (locked(st.active)) return;
-    var f = st.lastField || 'y2', box = inputs[f];
+    var f = st.lastField || (M() ? 'rise' : 'y2'), box = inputs[f];
     var inFraction = slopeParts(st.entries[st.active].slope).frac;
+    var typed = M_FIELDS.indexOf(f) >= 0 ? onMeasureInput : onInput;
     if (key === 'undefined') { onInput('slope', 'undefined'); st.lastField = 'slope'; }
     else if (key === '/') {
       if (f !== 'slope' || inFraction) return;         // only the slope takes a fraction bar, and only one
@@ -961,7 +1006,7 @@
     else {
       if (key === 'back') box.value = /[a-z]/i.test(box.value) ? '' : box.value.slice(0, -1);
       else box.value = (/[a-z]/i.test(box.value) ? '' : box.value) + key;
-      onInput(f);
+      typed(f);
     }
     Sound.play('tick');
     renderKeypadState();
@@ -987,9 +1032,17 @@
       announce('Not ready to fire. Leg ' + (missing + 1) + ' runs into ' + blockerName(missing) + '. Move a mirror until the path is clear.');
       return;
     }
-    if (!M() || mayFocusBox()) focusField(firstEmptyField(missing) || (M() ? 'run' : 'slope'), true);
+    if (needsForm(missing)) {                // all typed, but a slope is not in simplest form
+      var note = askForm(missing);
+      if (mayFocusBox()) focusField(slopeParts(st.entries[missing].slope).frac ? 'slopeD' : 'slope', true);
+      ensureVisible($('legCard'));
+      announce('Not ready to fire. ' + note.head + ' ' + note.body);
+      return;
+    }
+    var empty = firstEmptyField(missing) || 'slope';
+    if (!M() || mayFocusBox()) focusField(empty, true);
     ensureVisible($('legCard'));
-    announce('Not ready to fire. Leg ' + (missing + 1) + (M() ? ' still needs its rise and run measured.' : ' still needs its formula and slope.'));
+    announce('Not ready to fire. Leg ' + (missing + 1) + ' ' + stillNeeds(missing) + '.');
   }
 
   function fire() {
@@ -1045,7 +1098,7 @@
           slips++;
           leg.state = 'slip'; leg.marks = copy(d.formula.marks);
           leg.msg = {
-            tone: 'warn', head: 'Leg ' + (i + 1) + ' hit, but check the formula.',
+            tone: 'warn', head: 'Leg ' + (i + 1) + (M() ? ' hit, but check the rise and run.' : ' hit, but check the formula.'),
             body: 'Your slope is right. ' + FORMULA_FIX[d.formula.code]
           };
         }
@@ -1080,7 +1133,7 @@
     showBanner('miss', leg.msg.near ? 'So close!' : 'Missed', 'Leg ' + (i + 1) + ': fix it and fire again');
     selectLeg(i, false);
     renderAll();
-    var marked = M() ? 'rise' : FIELDS.filter(function (f) { return leg.marks[f]; })[0] || 'slope';
+    var marked = leg.marks.measure ? 'rise' : FIELDS.filter(function (f) { return leg.marks[f]; })[0] || 'slope';
     focusField(marked);
     describeBoard('Last shot: ' + leg.msg.head);
     announce(leg.msg.head + ' ' + leg.msg.body + ' Everything you typed is still here. Fix leg ' + (i + 1) + ' and fire again.');
@@ -1108,8 +1161,8 @@
     $('nextBtn').querySelector('.fire-label').textContent = st.goNext ? 'On to ' + levelInfo(nextId).label : 'Next puzzle';
 
     var note;
-    if (stars === 3) note = 'First shot, and every formula was set up correctly.';
-    else if (slips) note = 'The beam hit, but a formula box was off. Look for the note below.';
+    if (stars === 3) note = M() ? 'First shot, and every rise and run was measured right.' : 'First shot, and every formula was set up correctly.';
+    else if (slips) note = M() ? 'The beam hit, but a rise or a run was off. Look for the note below.' : 'The beam hit, but a formula box was off. Look for the note below.';
     else if (st.shots === 2) note = 'Hit on your second shot.';
     else note = 'Hit on shot ' + st.shots + '. Every miss was something you fixed.';
 
@@ -1172,7 +1225,6 @@
     resetLegs();
     st.active = 0; st.shots = 0; st.phase = 'aim'; st.lastField = M() ? 'rise' : 'y2';
     st.placing = -1; st.cursor = null; st.goNext = 0;
-    window.clearTimeout(measureTimer);
     $('aim').style.minHeight = '';
     st.msgOpen = true;
     hideBanner();
@@ -1204,8 +1256,8 @@
     var p = st.puzzle, text;
     if (M()) {
       text = p.legs.length === 1
-        ? 'Measure the rise and the run from the Laser to the Target, then fire.'
-        : 'Measure the rise and the run of each leg, then fire.';
+        ? 'Measure the rise and the run from the Laser to the Target, type the slope in simplest form, then fire.'
+        : 'Measure the rise and the run of each leg, type each slope in simplest form, then fire.';
     }
     else if (B && !p.need) text = 'No mirrors needed. Aim the laser straight at the Target.';
     else if (B && !p.ready) {

@@ -95,30 +95,11 @@
           <p class="hint" id="pointsNote" hidden>Coordinates are hidden. Read each point from the grid.</p>
 
           <!-- The measuring level: no coordinates and no formula boxes. The student drags
-               on the grid from one end of the leg to the other, and the tool fills in
-               these two boxes. They can be typed in as well, which is the keyboard's way. -->
+               on the grid from one end of the leg to the other, and the tool fills in the
+               rise and the run (they can be typed as well, which is the keyboard's way).
+               The slope made from them is the student's to type, in simplest form. -->
           <div class="measure" id="measure" hidden>
             <p class="measure-how" id="measureHow"></p>
-            <div class="formula mformula" id="mformula" role="group" aria-labelledby="legTitle" aria-describedby="measureHelp">
-              <span class="f-part">
-                <i class="f-m" aria-hidden="true">m</i><span class="f-eq" aria-hidden="true">=</span>
-                <span class="frac">
-                  <span class="frac-row top">
-                    <span class="cell"><span class="cell-l cell-word" aria-hidden="true">rise</span>
-                      <input class="box" id="inRise" data-field="rise" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off"
-                             spellcheck="false" maxlength="3" aria-label="Rise, top box"></span>
-                  </span>
-                  <span class="frac-bar" aria-hidden="true"></span>
-                  <span class="frac-row bottom">
-                    <span class="cell">
-                      <input class="box" id="inRun" data-field="run" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off"
-                             spellcheck="false" maxlength="3" aria-label="Run, bottom box"><span class="cell-l cell-word" aria-hidden="true">run</span></span>
-                  </span>
-                </span>
-              </span>
-              <span class="f-part f-answer m-out" id="measureOut"></span>
-            </div>
-            <p class="hint" id="measureHelp">Up and right are positive. Down and left are negative. You can also tap one point, then the other, or type the two numbers.</p>
           </div>
 
           <!-- The slope formula, as boxes. Each box keeps its label (y2, y1 above the
@@ -126,7 +107,24 @@
                Every box sits inside printed parentheses, because that is how a value is
                substituted: (3) - (-2), never 3 - -2 (Dr. Cole, 2026-12-19). -->
           <div class="formula" id="formula" role="group" aria-labelledby="legTitle">
-            <span class="f-part">
+            <!-- Shown in the measuring level in place of the formula boxes: rise over run. -->
+            <span class="f-part f-meas">
+              <i class="f-m" aria-hidden="true">m</i><span class="f-eq" aria-hidden="true">=</span>
+              <span class="frac">
+                <span class="frac-row top">
+                  <span class="cell"><span class="cell-l cell-word" aria-hidden="true">rise</span>
+                    <input class="box" id="inRise" data-field="rise" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off"
+                           spellcheck="false" maxlength="3" aria-label="Rise, top box"></span>
+                </span>
+                <span class="frac-bar" aria-hidden="true"></span>
+                <span class="frac-row bottom">
+                  <span class="cell">
+                    <input class="box" id="inRun" data-field="run" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off"
+                           spellcheck="false" maxlength="3" aria-label="Run, bottom box"><span class="cell-l cell-word" aria-hidden="true">run</span></span>
+                </span>
+              </span>
+            </span>
+            <span class="f-part f-sub">
               <i class="f-m" aria-hidden="true">m</i><span class="f-eq" aria-hidden="true">=</span>
               <span class="frac">
                 <span class="frac-row top">
@@ -173,7 +171,8 @@
               <button type="button" class="btn undef" id="undefBtn" aria-pressed="false" aria-describedby="undefAsk">undefined</button>
             </span>
           </div>
-          <p class="hint" id="slopeHelp">A whole number or a fraction. Type <kbd>/</kbd> for the fraction bar.</p>
+          <p class="hint" id="slopeHelp">A whole number, or a fraction in simplest form. Type <kbd>/</kbd> for the fraction bar.</p>
+          <p class="hint" id="measureHelp" hidden>Up and right are positive, down and left are negative. You can also tap one point, then the other, or type the two numbers. Then type the slope in simplest form: <kbd>/</kbd> makes the fraction bar.</p>
 
           <!-- Where the grid is stacked on top of the formula (a phone), this sits over the
                number pad instead of pushing the page longer, and Hide puts it away. -->
@@ -229,8 +228,8 @@
         visits the mirrors in order: A, then B, then C.</li>
       <li><b>Start by measuring.</b> On the first level, <b>Measure</b>, drag on the grid from one end
         of a leg to the other. The tool counts the <b>run</b> (across) and the <b>rise</b> (up or down)
-        in whole grid squares, and the slope is rise over run. Tapping one point and then the other
-        works too.</li>
+        in whole grid squares. Tapping one point and then the other works too. Then type the slope,
+        rise over run, in simplest form.</li>
       <li><b>Fill in the slope formula for each leg.</b> Put the two points&rsquo; y-values on top and
         their x-values underneath:
         <span class="how-formula"><i>m</i> = (y<sub>2</sub> &minus; y<sub>1</sub>) / (x<sub>2</sub> &minus; x<sub>1</sub>)</span>
@@ -238,7 +237,9 @@
         Each number goes inside its own parentheses, so a negative keeps its sign:
         <span class="mono">(3) &minus; (&minus;2)</span>.</li>
       <li><b>Work out the slope</b> and type it: a whole number, or a fraction. For a fraction, type
-        the top, then <kbd>/</kbd> for the bar, then the bottom. It does not have to be simplified.
+        the top, then <kbd>/</kbd> for the bar, then the bottom. <b>A fraction has to be in simplest
+        form</b>, with any minus sign on top: 6 over 4 is typed as 3 over 2, and 6 over 3 as 2. Fire
+        waits until it is, and tells you what to change; it does not count against you.
         A leg that goes straight up or down has a 0 on the bottom, so its slope is <b>undefined</b>.</li>
       <li><b>Fire.</b> The laser follows your slopes. A wrong slope sends the beam off course, and the
         game shows you which leg to look at. Fix it and fire again, as many times as you need.</li>

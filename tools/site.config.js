@@ -643,7 +643,9 @@ module.exports = {
           'keyboard: Tab moves through the leg tabs, the boxes and Fire, Enter moves ' +
           'to the next empty box, then the next leg, then Fire, and the up and down arrows ' +
           'move between the top and bottom rows of the fraction. A slope typed as a ' +
-          'fraction is shown stacked, in two boxes, with the spoken name "6 over 3". The ' +
+          'fraction is shown stacked, in two boxes, with the spoken name "3 over 2". A ' +
+          'fraction that is not in simplest form holds the shot: the leg tab and the line ' +
+          'under Fire say so, and a note saying what to change is shown and announced. The ' +
           'parentheses around each formula box are decoration and are not read. Each box has a spoken ' +
           'name, the grid carries a text description listing every point and its ' +
           'coordinates, and every shot is announced in words through a live region: which ' +
@@ -654,7 +656,8 @@ module.exports = {
           'shake. An on-screen number pad covers touch screens and classroom boards. The ' +
           'Measure level is played by dragging on the grid, or tapping two points, and ' +
           'can be done without either: the rise and the run have their own boxes to type ' +
-          'in, and each measurement is announced in words. On a phone the feedback for a ' +
+          'in, and each measurement is announced in words. The slope is then typed, as in ' +
+          'the other levels. On a phone the feedback for a ' +
           'miss lies over the number pad until Hide or a box is tapped, and the leg tab ' +
           'brings it back. A ' +
           'Large text switch on the first screen, and in Settings, makes every word and ' +

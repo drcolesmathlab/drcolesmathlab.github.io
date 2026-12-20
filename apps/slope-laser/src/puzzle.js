@@ -115,6 +115,42 @@
     return null;
   }
 
+  /*
+   * Is a typed slope written in simplest form? (Asked for on 2026-12-20: a fraction
+   * answer is always fully reduced.) The rule, as Dr. Cole set it:
+   *   a fraction is in lowest terms, with any minus sign on top:  3/2, -3/4
+   *   a slope that is a whole number is typed as one:             2, not 6/3; 0, not 0/5
+   *   a decimal is accepted as it stands:                         1.5
+   *   "undefined", and anything over 0, are left alone.
+   * Returns { ok: true } or { ok: false, code, n, d, by }:
+   *   'zero'           0 over something
+   *   'two-negatives'  a minus sign on the top and on the bottom
+   *   'whole'          the bottom divides the top (by = the bottom), whatever its sign
+   *   'minus-bottom'   the minus sign is on the bottom (by = the largest shared factor)
+   *   'reduce'         top and bottom share a factor (by = the largest)
+   *   'mixed'          a mixed number
+   * It says nothing about whether the slope is right: 6/4 needs reducing whether the
+   * leg's slope is 3/2 or not, so being asked to reduce gives nothing away.
+   */
+  function slopeForm(s) {
+    s = tidy(s).toLowerCase().replace(/[()]/g, '').replace(/\s+/g, ' ');
+    var sl = parseSlope(s);
+    if (!sl) return { ok: false, code: 'none' };
+    if (sl.undef) return { ok: true };
+    if (/^[+-]?\d{1,3} \d{1,3} ?\/ ?\d{1,3}$/.test(s)) return { ok: false, code: 'mixed' };
+    var m = s.match(/^([+-]?\d{1,4}) ?\/ ?([+-]?\d{1,4})$/);
+    if (!m) return { ok: true };                           // a whole number or a decimal
+    var neg = /^-/, n = parseInt(m[1], 10), d = parseInt(m[2], 10);
+    var out = { ok: false, code: '', n: n, d: d, by: 0 };
+    if (n === 0) out.code = 'zero';
+    else if (neg.test(m[1]) && neg.test(m[2])) out.code = 'two-negatives';
+    else if (n % d === 0) { out.code = 'whole'; out.by = d; }
+    else if (d < 0) { out.code = 'minus-bottom'; out.by = gcd(n, d); }
+    else if (gcd(n, d) > 1) { out.code = 'reduce'; out.by = gcd(n, d); }
+    else return { ok: true };
+    return out;
+  }
+
   function sameSlope(a, b) {
     if (!a || !b) return false;
     if (a.undef || b.undef) return !!a.undef && !!b.undef;
@@ -364,6 +400,7 @@
     var filled = v.y2 !== null && v.y1 !== null && v.x2 !== null && v.x1 !== null;
     var out = {
       complete: filled && !!slope,
+      form: slopeForm(entry.slope),           // typed in simplest form? Fire waits for it
       values: v,
       slope: slope,
       correct: legSlope(leg),
@@ -387,26 +424,35 @@
 
   /*
    * The measuring level's version of diagnose(). The entry is a rise and a run, measured
-   * on the grid or typed; the slope is simply rise over run, as measured, never
-   * simplified. There are no formula boxes, so `formula` is always ok. `swapped` is set
-   * when the two numbers are the leg's run and rise the wrong way round.
+   * on the grid or typed, and the slope the student makes of them, typed in simplest
+   * form (rise 6, run 4: the student types 3/2). The typed slope aims the beam, as
+   * everywhere else. In place of formula boxes there is the measurement: `formula.ok`
+   * is whether the rise and run give this leg's slope (measured in either direction),
+   * and `swapped` is set when they are the leg's run and rise the wrong way round.
    */
   function diagnoseMeasure(puzzle, legIndex, entry) {
     var leg = puzzle.legs[legIndex];
     var rise = parseInteger(entry.rise), run = parseInteger(entry.run);
     var filled = rise !== null && run !== null && !(rise === 0 && run === 0);
-    var slope = filled ? (run === 0 ? { undef: true } : reduce(rise, run)) : null;
+    var measured = filled ? (run === 0 ? { undef: true } : reduce(rise, run)) : null;
+    var slope = parseSlope(entry.slope), correct = legSlope(leg);
+    var good = !!measured && sameSlope(measured, correct);
     var out = {
-      complete: filled, values: null, rise: rise, run: run, slope: slope,
-      correct: legSlope(leg), formula: { ok: true, code: '', marks: {} },
-      slopeOk: false, slopeCode: '', matchesOwnFormula: filled, swapped: false,
+      complete: filled && !!slope, form: slopeForm(entry.slope),
+      values: null, rise: rise, run: run, slope: slope, measured: measured,
+      correct: correct,
+      formula: !filled ? { ok: false, code: 'incomplete', marks: {} }
+        : good ? { ok: true, code: '', marks: {} } : { ok: false, code: 'measure', marks: { measure: true } },
+      measureCode: measured ? slopeCode(measured, correct) : '',
+      slopeOk: false, slopeCode: '',
+      matchesOwnFormula: !!slope && !!measured && sameSlope(slope, measured),
+      swapped: !!measured && !good && Math.abs(rise) === Math.abs(leg.dx) && Math.abs(run) === Math.abs(leg.dy),
       // exactly this leg's rise and run, measured in either direction
       exact: filled && ((rise === leg.dy && run === leg.dx) || (rise === -leg.dy && run === -leg.dx))
     };
     if (slope) {
-      out.slopeOk = sameSlope(slope, out.correct);
-      out.slopeCode = slopeCode(slope, out.correct);
-      out.swapped = !out.slopeOk && Math.abs(rise) === Math.abs(leg.dx) && Math.abs(run) === Math.abs(leg.dy);
+      out.slopeOk = sameSlope(slope, correct);
+      out.slopeCode = slopeCode(slope, correct);
     }
     return out;
   }
@@ -947,7 +993,7 @@
     sightMap: sightMap, layouts: layouts, craft: craft, barriers: barriers, MAX_EASY_LEGS: MAX_EASY_LEGS,
     wall: wall, FALLBACK_B: FALLBACK_B, fallbackB: fallbackB,
     generate: generate, validate: validate, FALLBACK: FALLBACK,
-    parseInteger: parseInteger, parseSlope: parseSlope,
+    parseInteger: parseInteger, parseSlope: parseSlope, slopeForm: slopeForm,
     legSlope: legSlope, sameSlope: sameSlope, reduce: reduce,
     fmtNum: fmtNum, fmtSlope: fmtSlope, saySlope: saySlope,
     checkFormula: checkFormula, diagnose: diagnose, diagnoseMeasure: diagnoseMeasure,

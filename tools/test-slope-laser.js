@@ -177,25 +177,66 @@ ok(d.slopeOk, 'the same slope as a decimal');
 d = P.diagnose(special, 2, entry(-2, 5, 6, 4, '-2/7'));
 ok(!d.slopeOk && d.slopeCode === 'reciprocal', 'reciprocal of a negative slope');
 
-/* ── 2b. the measuring level: rise and run counted off the grid ─────────── */
+/* ── 2a. simplest form: a fraction answer is fully reduced (Dr. Cole, 2026-12-20) ── */
 {
-  // one leg from (2, 1) to (6, 7): rise 6, run 4
+  const form = (t) => { const f = P.slopeForm(t); return f.ok ? 'ok' : f.code; };
+  // accepted as written
+  ['3/2', '-3/4', '1/7', '-13/16', '2', '-2', '0', '1.5', '-0.25', '.5', 'undefined', '5/0'].forEach((t) => eq(form(t), 'ok', `simplest form: ${t} is accepted`));
+  // a common factor
+  eq(P.slopeForm('6/4'), { ok: false, code: 'reduce', n: 6, d: 4, by: 2 }, 'simplest form: 6/4 shares a factor of 2');
+  eq(P.slopeForm('-9/12').by, 3, 'simplest form: -9/12 shares a factor of 3');
+  ['2/4', '10/8', '-6/9', '12/16'].forEach((t) => eq(form(t), 'reduce', `simplest form: ${t} must be reduced`));
+  // a whole number written as a fraction
+  ['6/3', '-8/2', '5/1', '-4/4', '7/7', '4/-1', '6/-3'].forEach((t) => eq(form(t), 'whole', `simplest form: ${t} is a whole number`));
+  ['0/5', '0/-3', '-0/2'].forEach((t) => eq(form(t), 'zero', `simplest form: ${t} is 0`));
+  // the minus sign goes on top
+  ['3/-4', '1/-2', '6/-4'].forEach((t) => eq(form(t), 'minus-bottom', `simplest form: ${t} has its minus sign on the bottom`));
+  ['-3/-4', '-6/-4', '-6/-3'].forEach((t) => eq(form(t), 'two-negatives', `simplest form: ${t} has two minus signs`));
+  eq(form('1 1/2'), 'mixed', 'simplest form: a mixed number is not one fraction');
+  eq(form(''), 'none', 'simplest form: nothing typed'); eq(form('abc'), 'none', 'simplest form: not a slope');
+  // every reduced form of every slope a puzzle can have is accepted, and every multiple of it is not
+  let wrong = 0;
+  for (let dy = -10; dy <= 10; dy++) for (let dx = -10; dx <= 10; dx++) {
+    if (dx === 0) continue;
+    const r = P.reduce(dy, dx), best = r.d === 1 ? String(r.n) : r.n + '/' + r.d;
+    if (form(best) !== 'ok') wrong++;
+    if (!P.sameSlope(P.parseSlope(best), P.legSlope({ dx, dy }))) wrong++;
+    if (r.d !== 1 && form(2 * r.n + '/' + 2 * r.d) !== 'reduce') wrong++;
+    if (r.d !== 1 && form(-r.n + '/' + -r.d) === 'ok') wrong++;
+    if (dy + '/' + dx !== best && form(dy + '/' + dx) === 'ok') wrong++;
+  }
+  eq(wrong, 0, 'simplest form: for every rise and run from -10 to 10, only the reduced form with the sign on top passes');
+  // diagnose carries it, and it has nothing to do with being right
+  const d = P.diagnose({ legs: [{ from: 0, to: 1, dx: 4, dy: 6 }], nodes: [{ x: 2, y: 1 }, { x: 6, y: 7 }] }, 0, { y2: '7', y1: '1', x2: '6', x1: '2', slope: '6/4' });
+  ok(d.complete && d.slopeOk && !d.form.ok && d.form.code === 'reduce', 'diagnose: 6/4 for a slope of 3/2 is right but not in simplest form');
+  const w = P.diagnose({ legs: [{ from: 0, to: 1, dx: 4, dy: 6 }], nodes: [{ x: 2, y: 1 }, { x: 6, y: 7 }] }, 0, { y2: '7', y1: '1', x2: '6', x1: '2', slope: '4/6' });
+  ok(w.complete && !w.slopeOk && !w.form.ok, 'diagnose: a wrong slope that is not reduced is flagged the same way');
+}
+
+/* ── 2b. the measuring level: rise and run counted off the grid, slope typed ──── */
+{
+  // one leg from (2, 1) to (6, 7): rise 6, run 4, slope 3/2
   const pz = { legs: [{ from: 0, to: 1, dx: 4, dy: 6 }], nodes: [{ x: 2, y: 1 }, { x: 6, y: 7 }] };
-  const m = (rise, run) => P.diagnoseMeasure(pz, 0, { rise: String(rise), run: String(run) });
-  ok(m(6, 4).complete && m(6, 4).slopeOk && m(6, 4).exact, 'measure: rise 6, run 4 is right and exact');
-  ok(m(-6, -4).slopeOk && m(-6, -4).exact, 'measure: the same leg measured backwards is right');
-  ok(m(3, 2).slopeOk && !m(3, 2).exact, 'measure: an equal slope from other numbers hits but is not the leg itself');
-  ok(!m(4, 6).slopeOk && m(4, 6).swapped, 'measure: rise and run swapped is named as swapped');
-  ok(!m(6, -4).slopeOk && !m(6, -4).swapped, 'measure: a wrong sign misses');
-  ok(!m('', 4).complete && !m(6, '').complete, 'measure: a missing rise or run is not complete');
-  ok(!m(0, 0).complete, 'measure: 0 over 0 is not a measurement');
-  ok(m(5, 0).complete && m(5, 0).slope.undef && !m(5, 0).slopeOk, 'measure: run 0 is an undefined slope');
-  eq([m(6, 4).rise, m(6, 4).run], [6, 4], 'measure: rise and run are kept as measured, not simplified');
+  const m = (rise, run, slope) => P.diagnoseMeasure(pz, 0, { rise: String(rise), run: String(run), slope: slope === undefined ? '' : slope });
+  ok(!m(6, 4).complete, 'measure: a measurement alone is not complete: the slope has to be typed');
+  ok(m(6, 4, '3/2').complete && m(6, 4, '3/2').slopeOk && m(6, 4, '3/2').form.ok && m(6, 4, '3/2').formula.ok && m(6, 4, '3/2').exact, 'measure: rise 6, run 4, slope 3/2 is right');
+  ok(m(6, 4, '6/4').complete && m(6, 4, '6/4').slopeOk && !m(6, 4, '6/4').form.ok, 'measure: the slope as measured, 6/4, is right but has to be reduced');
+  ok(m(-6, -4, '3/2').formula.ok && m(-6, -4, '3/2').exact, 'measure: the same leg measured backwards is right');
+  ok(m(3, 2, '3/2').formula.ok && !m(3, 2, '3/2').exact, 'measure: an equal slope from other numbers is accepted but is not the leg itself');
+  ok(!m(4, 6, '2/3').formula.ok && m(4, 6, '2/3').swapped && m(4, 6, '2/3').matchesOwnFormula, 'measure: rise and run swapped is named as swapped');
+  ok(!m(6, -4, '-3/2').formula.ok && m(6, -4, '-3/2').measureCode === 'sign', 'measure: a wrong sign in the measurement is named');
+  ok(m(6, 4, '-3/2').formula.ok && !m(6, 4, '-3/2').slopeOk && m(6, 4, '-3/2').slopeCode === 'sign' && !m(6, 4, '-3/2').matchesOwnFormula, 'measure: right measurement, wrong sign on the slope');
+  ok(m(5, 4, '3/2').slopeOk && !m(5, 4, '3/2').formula.ok && m(5, 4, '3/2').formula.marks.measure, 'measure: the right slope on a wrong measurement hits, with the measurement marked');
+  ok(!m('', 4, '3/2').complete && !m(6, '', '3/2').complete, 'measure: a missing rise or run is not complete');
+  ok(!m(0, 0, '0').complete, 'measure: 0 over 0 is not a measurement');
+  ok(m(5, 0, 'undefined').complete && m(5, 0, 'undefined').measured.undef && !m(5, 0, 'undefined').slopeOk, 'measure: run 0 is an undefined slope');
+  eq([m(6, 4, '3/2').rise, m(6, 4, '3/2').run], [6, 4], 'measure: rise and run are kept as measured');
   // a straight-up leg and a flat one
   const up = { legs: [{ from: 0, to: 1, dx: 0, dy: 5 }], nodes: [{ x: 3, y: 1 }, { x: 3, y: 6 }] };
-  ok(P.diagnoseMeasure(up, 0, { rise: '5', run: '0' }).slopeOk, 'measure: a straight-up leg takes run 0');
+  ok(P.diagnoseMeasure(up, 0, { rise: '5', run: '0', slope: 'undefined' }).slopeOk, 'measure: a straight-up leg takes run 0 and undefined');
   const flat = { legs: [{ from: 0, to: 1, dx: 4, dy: 0 }], nodes: [{ x: 1, y: 2 }, { x: 5, y: 2 }] };
-  ok(P.diagnoseMeasure(flat, 0, { rise: '0', run: '4' }).slopeOk, 'measure: a flat leg takes rise 0');
+  ok(P.diagnoseMeasure(flat, 0, { rise: '0', run: '4', slope: '0' }).slopeOk, 'measure: a flat leg takes rise 0 and a slope of 0');
+  ok(!P.diagnoseMeasure(flat, 0, { rise: '0', run: '4', slope: '0/4' }).form.ok, 'measure: 0 over 4 has to be typed as 0');
   ok(P.level(0).measure && P.stage(0).measure && !P.level(1).measure && !P.stage(1).measure, 'measure: level 0 and stage 0 are the measuring ones');
 }
 

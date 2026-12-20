@@ -440,7 +440,16 @@ Then, manually:
   after any change to the app. Design decisions worth knowing before changing it:
   the beam is aimed by the typed slope alone (the formula boxes are checked and cost a star
   when wrong, but do not stop a hit); a slope is compared as an exact fraction; and a puzzle
-  has at most one horizontal or vertical leg (about 16% each). Two display rules were
+  has at most one horizontal or vertical leg (about 16% each). **A fraction has to be typed
+  in simplest form** (asked for on 2026-12-20): `3/2`, not `6/4`; a whole number on its own
+  (`2`, not `6/3` or `2/1`; `0`, not `0/5`); any minus sign on the top (`-3/4`, not `3/-4`,
+  and `-3/-4` is `3/4`). A decimal (`1.5`) is still accepted, a mixed number is not, and
+  "undefined" is unchanged. `slopeForm` in `puzzle.js` decides, and it looks only at how the
+  slope is written, never at whether it is right, so being asked to reduce gives nothing
+  away. A slope that is not in simplest form does not fire: the leg counts as not ready,
+  its tab says "reduce" (or "sign"), and Fire or Enter puts a note on the leg saying what
+  to change (`formNote` in `app.js`). No shot is taken, so no star is lost and no miss is
+  counted. Two display rules were
   asked for on 2026-12-19 and should stay: every box that takes a substituted value sits
   inside visible parentheses, and a slope is shown stacked (top, bar, bottom), never with a
   slash, both while it is typed (`/` in the slope box splits it into two boxes) and wherever
@@ -461,10 +470,15 @@ Then, manually:
   levels. The student drags on the grid from one point of a leg to the next (or taps the
   two points); `src/board.js` snaps the tool to whole grid points, draws the run and the
   rise with a mark per unit, and plays a soft tick (`click` in `src/sound.js`, off with
-  the sound setting) each time the snapped measurement changes. The slope is the rise
-  over the run as measured, not simplified, and it aims the beam like any typed slope;
-  `diagnoseMeasure` in `puzzle.js` does the checking. The two boxes can be typed in, which
-  is the keyboard and screen-reader path. Coordinates are left off the grid in this level
+  the sound setting) each time the snapped measurement changes. Measuring fills in the
+  rise and the run and nothing else: since 2026-12-20 the student types the slope, rise
+  over run in simplest form, in the same slope box the formula levels use (a measured 6
+  over 4 is typed as 3 over 2), and that typed slope aims the beam. Before then the game
+  wrote the slope itself, unsimplified. `diagnoseMeasure` in `puzzle.js` does the
+  checking: a right slope on a wrong measurement still hits, and costs a star, the same
+  bargain as the formula boxes. The rise and run boxes can be typed in, which is the
+  keyboard and screen-reader path, and the number pad shows in this level now, because
+  there is a slope to type. Coordinates are left off the grid in this level
   on purpose: counting squares is the point.
 - **Slope Laser's regular play fits one screen** (asked for on 2026-12-19: no scrolling
   to see the grid, the formula, Fire and the feedback). `fitScreen()` in `src/app.js`

@@ -650,7 +650,7 @@ sub { font-size: max(var(--min-text), .68em); font-style: normal; line-height: 0
   html:not(.large) .fire { min-height: 50px; }
   html:not(.large) .fire-row { padding-top: 6px; margin-top: -6px; }
   html:not(.large) .fire-hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  html:not(.large) #slopeHelp { display: none; }
+  html:not(.large) #slopeHelp, html:not(.large) #measureHelp { display: none; }
   html:not(.large) .leg-msg { padding: 7px 11px 8px; gap: 3px; }
   html:not(.large) .result { padding: 10px 14px 12px; gap: 7px; }
   html:not(.large) .result .hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -887,15 +887,15 @@ sub { font-size: max(var(--min-text), .68em); font-style: normal; line-height: 0
   html.wide .stat-v { font-size: 1.1875rem; }
 }
 
-/* ── the measuring level: rise over run, filled in by dragging on the grid ── */
-.card.measuring .points, .card.measuring #formula, .card.measuring .f-ref,
+/* ── the measuring level: rise over run, filled in by dragging on the grid; the slope
+   made from them is typed in the same answer box as everywhere else ── */
+.card.measuring .points, .card.measuring .f-ref, .card.measuring .f-sub,
 .card.measuring #slopeHelp, .card.measuring #pointsNote { display: none; }
+.card:not(.measuring) .f-meas { display: none; }
 .measure-how { margin: 0 0 10px; font-weight: 800; color: var(--ink); }
-.mformula .cell { flex-direction: row; align-items: center; gap: .5em; }
-.mformula .cell-word { font-family: var(--sans); font-style: normal; font-weight: 800; min-width: 2.4em; text-align: right; }
-.mformula .frac-row.bottom .cell-word { order: -1; }
-.m-out { gap: 8px; }
-.m-undef { font-weight: 800; color: var(--ink); }
+.f-meas .cell { flex-direction: row; align-items: center; gap: .5em; }
+.f-meas .cell-word { font-family: var(--sans); font-style: normal; font-weight: 800; min-width: 2.4em; text-align: right; }
+.f-meas .frac-row.bottom .cell-word { order: -1; }
 
 /* ============================================================================
    LARGE TEXT  —  html.large, from the "Large text" button on the start screen
