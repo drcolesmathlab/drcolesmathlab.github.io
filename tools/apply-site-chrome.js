@@ -26,8 +26,9 @@
  *   <!-- HOME SCRIPT:START --> search / filter / sort                    (home)
  *   <!-- FOOTER:START -->      pager, disclaimer, footer meta
  *
- * Also, outside any markers: the "Dr. Cole's Math Lab" wordmark in an app's top bar
- * (apps/<slug>/index.html, class="wordmark") is made a link to the home page.
+ *   <!-- HOME LINK:START -->   "Dr. Cole's Math Lab" → home, in apps/<slug>/index.html
+ *                              for apps without a wordmark of their own; an app that has
+ *                              one (class="wordmark") gets that turned into the link instead
  *
  * Everything else outside the markers is hand-authored page content and is never touched.
  *
@@ -835,25 +836,85 @@ function main() {
 
   /* -- wordmark → home link ------------------------------------------------ */
   /*
-   * Apps that show the "Dr. Cole's Math Lab" wordmark in their top bar get it turned
-   * into a link back to the site's home page. Done here rather than in each app because
-   * most apps are vendored byte-for-byte from upstream, and a re-vendor would drop a
-   * hand edit; this script runs after every vendor. Idempotent: an existing link is
-   * rewritten to the same markup. Apps without a wordmark are left alone.
+   * Every app gets a "Dr. Cole's Math Lab" wordmark in its top-left corner that links
+   * back to the site's home page. Done here rather than in each app because the apps
+   * are vendored or built from upstream, and a re-vendor would drop a hand edit; this
+   * script runs after every vendor. Idempotent.
+   *
+   * Two cases:
+   *  - The app already has a wordmark (class="wordmark") in its own top bar: it is
+   *    rewritten as a link, keeping the app's own styling.
+   *  - The app has none (the full-screen games): a HOME LINK region is inserted right
+   *    after an anchor in its markup, listed in HOME_LINK_ANCHORS. 'corner' pins it to
+   *    the top-left of that element (the start screen); 'inline' puts it in the flow.
+   *    It carries its own <style>, so it does not depend on the app's stylesheet.
+   *    If an anchor disappears upstream this fails loudly instead of silently dropping it.
    */
   const HOME_HREF = '../../index.html';
+  const HOME_LINK_ANCHORS = {
+    // Inside the start menu overlay (position: fixed, full screen).
+    // a11y.css centres it with `.overlay > :first-child { margin-top: auto }`; the
+    // inserted <style> becomes the first child, so the title gets that rule back here.
+    'balancing-act': {
+      after: '<div id="menu" class="overlay">', mode: 'corner',
+      css: '#menu > .title{margin-top:auto}@media (max-width:700px){#menu{padding-top:56px}}',
+    },
+    // Inside the start overlay, which covers the play area below the score bar.
+    'real-number-monsters': { after: '<div id="title-overlay" class="overlay">', mode: 'corner' },
+    // Inside the main-menu screen (position: absolute, full screen).
+    // On phones the menu panel reaches the top-left corner; push it below the link.
+    'tiger-trail': {
+      after: '<div id="screen-menu" class="screen visible">', mode: 'corner',
+      css: '@media (max-width:640px){#screen-menu{padding-top:calc(48px + env(safe-area-inset-top))}}',
+    },
+    // At the very top of the page, above the subtitle line.
+    'transform-lab': { after: '<div class="app">', mode: 'inline' },
+  };
+  const homeLinkBody = ({ mode, css = '' }) => [
+    '<style>',
+    '.mathlab-home{display:inline-block;padding:4px 11px;border-radius:999px;' +
+      'background:rgba(10,14,30,.78);border:1px solid rgba(0,212,255,.35);' +
+      'font-family:inherit;font-size:13px;font-weight:900;line-height:1.3;letter-spacing:.02em;color:#00d4ff;' +
+      'text-decoration:none;white-space:nowrap}',
+    '.mathlab-home b{color:#fff;font-weight:900}',
+    '.mathlab-home:hover{border-color:#00d4ff}',
+    '.mathlab-home:focus-visible{outline:3px solid #00d4ff;outline-offset:2px}',
+    mode === 'corner'
+      ? '.mathlab-home{position:absolute;top:calc(10px + env(safe-area-inset-top));' +
+        'left:calc(10px + env(safe-area-inset-left));z-index:1}'
+      : '.mathlab-home{margin:10px 0 4px}',
+    ...(css ? [css] : []),
+    '</style>',
+    `<a class="mathlab-home" href="${HOME_HREF}"><b>Dr. Cole&rsquo;s</b> Math Lab</a>`,
+  ].join('\n');
+
   const wordmarkRe = /<(span|a)\b([^>]*\bclass="wordmark"[^>]*)>([\s\S]*?)<\/\1>/;
   for (const slug of fs.existsSync(appsDir) ? fs.readdirSync(appsDir) : []) {
     const abs = path.join(appsDir, slug, 'index.html');
     if (!fs.existsSync(abs)) continue;
     const before = fs.readFileSync(abs, 'utf8');
+    let next = before;
     const m = wordmarkRe.exec(before);
-    if (!m) continue;
-    const link =
-      `<a class="wordmark" href="${HOME_HREF}" style="text-decoration:none">${m[3]}</a>`;
-    const next = before.replace(m[0], link);
+    const anchor = HOME_LINK_ANCHORS[slug];
+    if (m) {
+      next = before.replace(m[0],
+        `<a class="wordmark" href="${HOME_HREF}" style="text-decoration:none">${m[3]}</a>`);
+    } else if (anchor) {
+      const body = homeLinkBody(anchor);
+      next = fillRegion(before, 'HOME LINK', body);
+      if (next === null) {
+        if (!must(before.split(anchor.after).length === 2,
+                  `apps/${slug}/index.html: expected "${anchor.after}" exactly once — the home link has nowhere to go`,
+                  'home-link')) continue;
+        next = before.replace(anchor.after,
+          `${anchor.after}\n<!-- HOME LINK:START -->\n${body}\n<!-- HOME LINK:END -->`);
+      }
+    } else {
+      must(false, `apps/${slug}/index.html has no wordmark and no entry in HOME_LINK_ANCHORS`, 'home-link');
+      continue;
+    }
     if (next !== before) fs.writeFileSync(abs, next);
-    console.log(`  ${next !== before ? '✓ updated' : '· unchanged'}  apps/${slug}/index.html  (wordmark → home)`);
+    console.log(`  ${next !== before ? '✓ updated' : '· unchanged'}  apps/${slug}/index.html  (home link)`);
   }
 
   /* -- service-worker cache names ------------------------------------------ */
