@@ -139,6 +139,9 @@
                 </span>
               </span>
             </span>
+            <!-- Level 0 only: what the filled-in formula comes to. app.js writes "= 6 over 4",
+                 and "= 3 over 2" after it when the first fraction can be simplified. -->
+            <span class="f-part f-chain" id="aimChain" role="img"></span>
             <span class="f-part f-answer">
               <span class="f-eq" aria-hidden="true">=</span>
               <!-- One box for a whole number. Typing / turns it into a stacked fraction:
@@ -163,6 +166,7 @@
             </span>
           </div>
           <p class="hint" id="slopeHelp">A whole number, or a fraction in simplest form. Type <kbd>/</kbd> for the fraction bar.</p>
+          <p class="hint" id="aimHelp" hidden>Drag on the grid to point the laser. Up or down sets the height, left or right sets the width. The arrow keys work too.</p>
           <p class="hint" id="measureHelp" hidden>Up and right are positive, down and left are negative. You can also tap one point, then the other, or type the two numbers. Then type the slope in simplest form: <kbd>/</kbd> makes the fraction bar.</p>
 
           <!-- Where the grid is stacked on top of the formula (a phone), this sits over the
@@ -214,6 +218,7 @@
     <p class="sr-only" id="largeBtnNote">Every word and number at least 18 point, on the grid too.</p>
     <h3 class="menu-h" id="levelsH">Level</h3>
     <div class="levels" id="levelBtns" role="group" aria-labelledby="levelsH">
+      <button type="button" class="lvl" data-level="-1" aria-pressed="false"><span class="lvl-n">Level 0</span><span class="lvl-d">Point the laser</span></button>
       <button type="button" class="lvl" data-level="0" aria-pressed="false"><span class="lvl-n">Measure</span><span class="lvl-d">Rise and run</span></button>
       <button type="button" class="lvl" data-level="1" aria-pressed="false"><span class="lvl-n">Level 1</span><span class="lvl-d">1 mirror</span></button>
       <button type="button" class="lvl" data-level="2" aria-pressed="false"><span class="lvl-n">Level 2</span><span class="lvl-d">2 mirrors</span></button>
@@ -241,7 +246,10 @@
         in the list, then a grid point. Dotted lines show the path the beam would take, and a
         cross marks any spot where a wall cuts it. Move a mirror until every leg is clear. The beam
         visits the mirrors in order: A, then B, then C.</li>
-      <li><b>Start by measuring.</b> On the first level, <b>Measure</b>, drag on the grid from one end
+      <li data-only="a"><b>Level 0 is pointing.</b> Drag on the grid to point the laser at the target: up or
+        down sets the height, left or right sets the width. The game writes the two points into the
+        slope formula for you and shows each subtraction on the grid. Nothing is typed.</li>
+      <li><b>Then measure.</b> On the level called <b>Measure</b>, drag on the grid from one end
         of a leg to the other. The tool counts the <b>run</b> (across) and the <b>rise</b> (up or down)
         in whole grid squares. Tapping one point and then the other works too. Then type the slope,
         rise over run, in simplest form.</li>
