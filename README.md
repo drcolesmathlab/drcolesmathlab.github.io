@@ -126,6 +126,8 @@ app*).
 Each app page used to embed the live app in an iframe, with an "Open full screen" link
 below it. Since 2026-12-21 the `#play` section shows a still screenshot instead, with a
 **Try it now!** link centred on it that opens the app (its `payload`) in the same tab.
+Clicking anywhere on the picture does the same: the link's `::after` is stretched over
+the whole frame, so it is still one link and one tab stop.
 The browser's Back button returns to the page.
 
 - The pictures are made by `node tools/build-previews.js`, which opens each `<slug>.html`

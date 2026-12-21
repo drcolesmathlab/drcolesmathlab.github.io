@@ -269,7 +269,15 @@ ${frameRules}
   min-height:56px;padding:14px 34px;background:${config.tokens['--tc']};color:${config.tokens['--on-tc']};
   border-radius:14px;font-weight:900;font-size:1.25rem;text-decoration:none;
   box-shadow:0 12px 32px -10px rgba(0,0,0,.7)}
-.btn-play-try:hover{filter:brightness(1.08)}
+/* Stretched link: the button's ::after covers the whole scrim, and so the whole
+   picture, so a click anywhere on the preview opens the app. It is still one link
+   and one tab stop, and the focus ring stays on the button itself. */
+.btn-play-try::after{content:"";position:absolute;inset:0}
+.play-scrim{cursor:pointer}
+/* Hover lightens the background. NOT filter: a filter makes the button the
+   containing block for its own ::after, which would shrink the click area back to
+   the button the moment the pointer is over the picture. */
+.btn-play-try:hover,.play-frame:hover .btn-play-try{background:#5ce1ff}
 .btn-play-try:focus-visible{outline:3px solid #fff;outline-offset:4px;border-radius:14px}
 .play-note{color:var(--mu);font-size:.83rem;margin-bottom:6px}
 

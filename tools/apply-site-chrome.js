@@ -435,7 +435,9 @@ function buildPageNav(app) {
 
 /*
  * The #play block: a still screenshot of the app with a "Try it now!" link centred on
- * it. The link opens the app itself in the same tab (Back returns to this page).
+ * it. The link opens the app itself in the same tab (Back returns to this page), and
+ * its ::after (chrome-css.js) stretches over the whole picture, so a click anywhere
+ * on the preview does the same.
  *
  * The page used to embed the live app in an iframe. It now shows a picture instead,
  * made by tools/build-previews.js: a desktop shot, and a phone shot swapped in at the
