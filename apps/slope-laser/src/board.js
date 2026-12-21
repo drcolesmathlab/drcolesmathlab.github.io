@@ -42,6 +42,8 @@
       // the measuring level: is the tool on, the measurement on show, a drag under way,
       // and the first of two taps (for measuring without dragging)
       measure: false, seg: null, drag: null, anchor: null, onMeasure: null,
+      // Level 0: the grid points the laser. aimPt is the grid point it is pointed at.
+      aimTool: false, aimPt: null, aimDrag: null, onAim: null,
       large: false, root: 16, edge: EDGE,
       t: 0, last: 0, onPick: null
     };
@@ -602,7 +604,7 @@
     /* A run (flat, dashed) and a rise (straight up or down, dashed) from point a to point
        b, each with its number. `tool` is the measuring tool's own look: a mark at every
        unit, so the count can be seen, a dot at each end and a faint line from a to b. */
-    function drawRiseRun(wax, way, wbx, wby, color, tool) {
+    function drawRiseRun(wax, way, wbx, wby, color, tool, opt) {
       var dx = wbx - wax, dy = wby - way, fs = fontPx();
       var ax = sx(wax), ay = sy(way), bx = sx(wbx), by = sy(wby), k;
       ctx.save();
@@ -630,7 +632,7 @@
       }
       if (tool) {
         ctx.fillStyle = '#ffffff'; ctx.strokeStyle = color; ctx.lineWidth = 2.5;
-        [[ax, ay], [bx, by]].forEach(function (pt) { ctx.beginPath(); ctx.arc(pt[0], pt[1], clamp(S.scale * 0.2, 4, 7), 0, TAU); ctx.fill(); ctx.stroke(); });
+        (opt && opt.endOnly ? [[bx, by]] : [[ax, ay], [bx, by]]).forEach(function (pt) { ctx.beginPath(); ctx.arc(pt[0], pt[1], clamp(S.scale * 0.2, 4, 7), 0, TAU); ctx.fill(); ctx.stroke(); });
       }
       ctx.restore();
 
@@ -646,8 +648,39 @@
       }
       if (tool && dx === 0 && dy === 0) return;
       var gap = fs * 1.25;
+      if (opt && opt.run) {                  // Level 0: each change with the subtraction that makes it
+        ctx.font = 'bold ' + fs + 'px ' + MONO;
+        var half = ctx.measureText(opt.rise).width / 2 + fs * 0.45;
+        if (dx !== 0 || dy === 0) tag(opt.run, (ax + bx) / 2, ay + (dy >= 0 ? gap : -gap));
+        if (dy !== 0 || dx === 0) tag(opt.rise, bx + (dx >= 0 ? 1 : -1) * (half + fs * 0.7), dx === 0 && dy === 0 ? ay - gap : (ay + by) / 2);
+        return;
+      }
       tag('run ' + P.fmtNum(dx), (ax + bx) / 2, ay + (dy >= 0 ? gap : -gap));
       tag('rise ' + P.fmtNum(dy), bx + (dx >= 0 ? 1 : -1) * (gap + fs * 1.6), (ay + by) / 2);
+    }
+
+    /* Level 0: where the laser is pointed. A faint line from the laser through the point
+       aimed at and on to the edge of the board, the run and the rise that get there, and
+       on each of them the subtraction that makes it: "7 − 2 = 5". */
+    function drawAim() {
+      if (!S.aimTool || !S.aimPt || S.shot || S.won) return;
+      var L = S.puzzle.nodes[0], a = S.aimPt, dx = a.x - L.x, dy = a.y - L.y;
+      var color = LEG_COLORS[0];
+      if (dx !== 0 || dy !== 0) {
+        var lo = S.puzzle.min - S.edge, hi = S.puzzle.max + S.edge;
+        var tx = dx > 0 ? (hi - L.x) / dx : dx < 0 ? (lo - L.x) / dx : Infinity;
+        var ty = dy > 0 ? (hi - L.y) / dy : dy < 0 ? (lo - L.y) / dy : Infinity;
+        var t = Math.min(tx, ty);
+        ctx.save();
+        ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = 0.55; ctx.lineWidth = 2; ctx.setLineDash([4, 7]);
+        line(sx(L.x), sy(L.y), sx(L.x + dx * t), sy(L.y + dy * t));
+        ctx.restore();
+      }
+      drawRiseRun(L.x, L.y, a.x, a.y, color, true, {
+        endOnly: true,
+        run: P.fmtNum(a.x) + ' \u2212 ' + P.fmtNum(L.x) + ' = ' + P.fmtNum(dx),
+        rise: P.fmtNum(a.y) + ' \u2212 ' + P.fmtNum(L.y) + ' = ' + P.fmtNum(dy)
+      });
     }
     function sign(n) { return n > 0 ? 1 : n < 0 ? -1 : 0; }
 
@@ -827,6 +860,7 @@
       drawCursor();
       drawLabels();
       drawMeasure();
+      drawAim();
       drawEffects();
       ctx.restore();
     }
@@ -875,6 +909,33 @@
       S.seg = { ax: d.a.x, ay: d.a.y, bx: d.b.x, by: d.b.y };
       if (S.onMeasure) S.onMeasure({ ax: d.a.x, ay: d.a.y, bx: d.b.x, by: d.b.y, run: d.b.x - d.a.x, rise: d.b.y - d.a.y, done: !!done });
     }
+    /* ── Level 0: pointing the laser ─────────────────────────────────────
+       Press or drag anywhere on the grid: the laser points at the grid point under the
+       finger. Dragging up or down changes the rise, left or right changes the run. */
+    function aimTo(g, done) {
+      var was = S.aimPt, moved = !was || was.x !== g.x || was.y !== g.y;
+      S.aimPt = { x: g.x, y: g.y };
+      if (S.onAim && (moved || done)) S.onAim({ x: g.x, y: g.y, done: !!done, moved: moved });
+    }
+    canvas.addEventListener('pointerdown', function (e) {
+      if (!S.aimTool || !S.puzzle || S.shot || S.won || (e.button && e.pointerType === 'mouse')) return;
+      e.preventDefault();
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* not capturable: still works */ }
+      S.aimDrag = e.pointerId;
+      aimTo(gridAt(e), false);
+    });
+    canvas.addEventListener('pointermove', function (e) {
+      if (S.aimDrag === null || S.aimDrag !== e.pointerId || !S.aimTool || S.shot || S.won) return;
+      aimTo(gridAt(e), false);
+    });
+    function aimDrop(e) {
+      if (S.aimDrag === null || S.aimDrag !== e.pointerId) return;
+      S.aimDrag = null;
+      if (S.aimTool && S.aimPt && !S.shot && !S.won) aimTo(S.aimPt, true);
+    }
+    canvas.addEventListener('pointerup', aimDrop);
+    canvas.addEventListener('pointercancel', aimDrop);
+
     canvas.addEventListener('pointerdown', function (e) {
       if (!S.measure || !S.puzzle || S.shot || S.won || (e.button && e.pointerType === 'mouse')) return;
       e.preventDefault();
@@ -912,7 +973,7 @@
 
     canvas.addEventListener('click', function (e) {
       if (!S.puzzle) return;
-      if (S.measure) return;                 // the grid is the measuring tool here
+      if (S.measure || S.aimTool) return;     // the grid is the measuring (or pointing) tool here
       if (S.placing) {                       // Version B: put the mirror on the grid point clicked
         var c = cellAt(e);
         if (c && S.onCell) S.onCell(c);
@@ -939,7 +1000,7 @@
         S.shot = null; S.lit = []; S.ghost = null; S.review = -1; S.won = false; S.charge = 0;
         S.particles = []; S.rings = []; S.mirrorGlow = {}; S.aim = null; S.active = 0;
         S.sight = []; S.cursor = null; S.hover = '';
-        S.seg = null; S.drag = null; S.anchor = null;
+        S.seg = null; S.drag = null; S.anchor = null; S.aimPt = null; S.aimDrag = null;
         fit();
         placeMirrors(); layout(); resize();
       },
@@ -977,6 +1038,15 @@
       },
       setSegment: function (seg) { if (!S.drag) { S.seg = seg ? { ax: seg.ax, ay: seg.ay, bx: seg.bx, by: seg.by } : null; S.anchor = null; } },
       onMeasure: function (fn) { S.onMeasure = fn; },
+      /* Level 0. setAimTool turns pointing by drag on or off; setAimPoint moves the point
+         aimed at ({ x, y } in grid units, or null); onAim hears { x, y, done, moved }. */
+      setAimTool: function (on) {
+        S.aimTool = !!on; S.aimDrag = null;
+        if (!on) S.aimPt = null;
+        if (on) { canvas.style.cursor = 'crosshair'; canvas.style.touchAction = 'none'; }
+      },
+      setAimPoint: function (pt) { S.aimPt = pt ? { x: pt.x, y: pt.y } : null; },
+      onAim: function (fn) { S.onAim = fn; },
       /* For tests: where a grid point is on the canvas, in CSS pixels from its corner. */
       pointAt: function (x, y) { return { x: sx(x), y: sy(y) }; },
       onHover: function (fn) { S.onHover = fn; },

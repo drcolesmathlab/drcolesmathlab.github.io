@@ -59,6 +59,9 @@
      grid with a drag, and the slope is rise over run as measured. No coordinates, no
      formula boxes. Everything else about a round is the same. */
   function M() { return !!(st.puzzle && st.puzzle.measure); }
+  /* Level 0 (asked for on 2026-12-21): the laser is pointed by dragging on the grid, and
+     the formula fills itself in from the point aimed at. Nothing is typed. */
+  function A() { return !!(st.puzzle && st.puzzle.aim); }
 
   function reduced() { return settings.motion === null ? !!(motionQuery && motionQuery.matches) : settings.motion; }
   function keypadOn() { return settings.keypad === null ? !!(coarseQuery && coarseQuery.matches) : settings.keypad; }
@@ -317,7 +320,30 @@
 
   /* ── state helpers ───────────────────────────────────────────────────── */
 
-  function diag(i) { return M() ? P.diagnoseMeasure(st.puzzle, i, st.entries[i]) : P.diagnose(st.puzzle, i, st.entries[i]); }
+  function diag(i) {
+    if (A()) return diagAim(i);
+    return M() ? P.diagnoseMeasure(st.puzzle, i, st.entries[i]) : P.diagnose(st.puzzle, i, st.entries[i]);
+  }
+  /* Level 0's version: the boxes are the game's own, so there is nothing to mark. The
+     point aimed at is point 2 and the laser is point 1. */
+  function aimOf(i) {
+    var a = st.entries[i].aim, L = st.puzzle.nodes[0];
+    if (!a || (a.x === L.x && a.y === L.y)) return null;
+    var rise = a.y - L.y, run = a.x - L.x;
+    return { x2: a.x, y2: a.y, x1: L.x, y1: L.y, rise: rise, run: run, slope: run === 0 ? { undef: true } : P.reduce(rise, run) };
+  }
+  function diagAim(i) {
+    var a = aimOf(i), correct = P.legSlope(st.puzzle.legs[i]);
+    return {
+      complete: !!a, form: { ok: true, code: '' },
+      values: a ? { y2: a.y2, y1: a.y1, x2: a.x2, x1: a.x1 } : { y2: null, y1: null, x2: null, x1: null },
+      slope: a ? a.slope : null, correct: correct,
+      formula: a ? { ok: true, code: '', marks: {} } : { ok: false, code: 'incomplete', marks: {} },
+      slopeOk: !!a && P.sameSlope(a.slope, correct),
+      slopeCode: a ? P.slopeCode(a.slope, correct) : '',
+      matchesOwnFormula: !!a
+    };
+  }
   /* Version B: a wall (or another point) stands on leg i, so no slope can get the beam along it. */
   function blocked(i) { return B && !!st.sight[i] && !st.sight[i].clear; }
   function blockerName(i) {
@@ -486,7 +512,7 @@
     box.classList.toggle('closed', !st.msgOpen);       // only matters where it lies over the pad
     // Large text beside the grid: an open note takes the number pad's place until it is put away.
     $('aim').classList.toggle('msg-up', show && st.msgOpen && (cut || leg.msg.tone !== 'good'));
-    $('slopeHelp').hidden = show || keypadOn();   // a message, or the pad's own keys, take the hint's place
+    $('slopeHelp').hidden = show || keypadOn() || A();   // a message, or the pad's own keys, take the hint's place
     $('measureHelp').hidden = !M() || show || keypadOn();
     if (!show) return;
     if (cut) {                               // Version B: nothing to work out until the leg is clear
@@ -527,6 +553,19 @@
     $('pt1Coord').textContent = settings.coords ? coordText(e.from) : '(?, ?)';
     $('pt2Coord').textContent = settings.coords ? coordText(e.to) : '(?, ?)';
     $('pointsNote').hidden = settings.coords;
+    var aiming = A();
+    card.classList.toggle('aiming', aiming);
+    $('aimHelp').hidden = !aiming;
+    if (aiming) {                            // Level 0: point 2 is wherever the laser is pointed
+      var at = aimOf(i);
+      $('legTitle').textContent = 'Point the laser at the Target';
+      $('pt2Name').textContent = 'Aim point';
+      $('pt1Coord').textContent = coordText(e.from);
+      $('pt2Coord').textContent = at ? '(' + P.fmtNum(at.x2) + ', ' + P.fmtNum(at.y2) + ')' : 'drag on the grid';
+      $('pointsNote').hidden = true;
+      ['y2', 'y1', 'x2', 'x1'].forEach(function (f) { entry[f] = at ? String(at[f]) : ''; });
+      renderChain(at);
+    }
     var m = M();
     card.classList.toggle('measuring', m);
     $('measure').hidden = !m;
@@ -546,7 +585,8 @@
     FIELDS.concat('slopeD').forEach(function (f) {
       var box = inputs[f], key = f === 'slopeD' ? 'slope' : f;
       if (key !== 'slope') box.value = entry[f];
-      box.readOnly = isLocked;
+      box.readOnly = isLocked || aiming;
+      if (aiming) box.tabIndex = -1; else box.removeAttribute('tabindex');
       box.setAttribute('inputmode', keypadOn() ? 'none' : 'text');
       var marked = !!leg.marks[key];
       box.classList.toggle('mark', marked);
@@ -556,6 +596,29 @@
     renderUndef();
     $('undefBtn').disabled = isLocked;
     renderMessage();
+  }
+
+  /* Level 0: what the filled-in formula comes to, as a chain of equals signs. The rise
+     over the run first, exactly as the subtractions give it, and then, only when that
+     can be simplified, the slope in simplest form:  = 6 over 4 = 3 over 2. */
+  function renderChain(at) {
+    var host = $('aimChain');
+    host.textContent = '';
+    if (!at) { host.removeAttribute('aria-label'); return; }
+    var say = 'equals ' + sayNum(at.rise) + ' over ' + sayNum(at.run);
+    host.appendChild(el('span', 'f-eq', '='));
+    host.appendChild(fracEl(P.fmtNum(at.rise), P.fmtNum(at.run), sayNum(at.rise) + ' over ' + sayNum(at.run)));
+    var sl = at.slope;
+    if (sl.undef) {
+      host.appendChild(el('span', 'f-eq', '='));
+      host.appendChild(el('span', 'chain-word', 'undefined'));
+      say += ', which is undefined, because the bottom is 0';
+    } else if (sl.d === 1 || sl.n !== at.rise || sl.d !== at.run) {
+      host.appendChild(el('span', 'f-eq', '='));
+      host.appendChild(sl.d === 1 ? el('span', 'chain-num', P.fmtNum(sl.n)) : slopeNode(sl));
+      say += ', which is ' + P.saySlope(sl);
+    }
+    host.setAttribute('aria-label', say);
   }
 
   function renderUndef() {
@@ -595,6 +658,7 @@
     }
     var hint;
     if (firing) hint = 'The beam is on its way.';
+    else if (A()) hint = all ? (st.shots ? 'Pointed. Fire again.' : 'Pointed. Fire when you are.') : 'Drag on the grid to point the laser at the Target.';
     else if (all) hint = st.shots ? 'All ' + n + ' slopes ready. Fire again.' : 'All ' + n + ' slopes ready. Fire when you are.';
     else if (blocked(firstIncomplete(0))) hint = 'Leg ' + (firstIncomplete(0) + 1) + ' runs into ' + blockerName(firstIncomplete(0)) + '. Move a mirror first.';
     else hint = ready + ' of ' + n + ' slopes ready. Leg ' + (firstIncomplete(0) + 1) + ' ' + stillNeeds(firstIncomplete(0)) + '.';
@@ -604,6 +668,7 @@
   /* What leg i is waiting for, in a few words. */
   function stillNeeds(i) {
     if (needsForm(i)) return 'needs its slope in simplest form';
+    if (A()) return 'still needs pointing: drag on the grid';
     var f = firstEmptyField(i);
     if (M()) return f === 'rise' || f === 'run' ? 'still needs measuring' : 'still needs its slope';
     return f === 'slope' || f === 'slopeD' ? 'still needs its slope' : 'still needs its formula';
@@ -612,11 +677,11 @@
   function renderPanels() {
     var won = st.phase === 'won';
     var planning = B && !st.puzzle.ready;    // Version B: mirrors first, formulas after
-    $('legChips').hidden = planning;
+    $('legChips').hidden = planning || A();   // Level 0 has one leg and nothing to choose
     $('legCard').hidden = won || planning;
     $('fireRow').hidden = won || planning;
     $('result').hidden = !won;
-    $('keypad').hidden = won || planning || !keypadOn();
+    $('keypad').hidden = won || planning || !keypadOn() || A();   // nothing is typed in Level 0
   }
 
   function renderAll() {
@@ -871,6 +936,7 @@
 
   /* The barrel swings to leg 1's slope as soon as there is one. */
   function updateAim() {
+    if (A()) { var at = aimOf(0); board.setAim(at ? { x: at.run, y: at.rise } : null); return; }
     var s = P.parseSlope(st.entries[0].slope);
     board.setAim(s ? P.aimVector(st.puzzle.legs[0], s) : null);
   }
@@ -963,6 +1029,46 @@
     if (next) { st.lastField = 'slope'; if (mayFocusBox()) focusField('slope'); renderKeypadState(); }
   });
 
+  /* ── Level 0: pointing the laser ─────────────────────────────────────── */
+
+  /* The laser is pointed at grid point (x, y). The formula, the chain and the barrel
+     follow; `done` is the end of a drag (or a key press), when it is read out. */
+  function setAimPoint(x, y, done, moved) {
+    if (!A() || st.phase !== 'aim') return;
+    var entry = st.entries[0], leg = st.legs[0], was = complete(0);
+    entry.aim = { x: x, y: y };
+    board.setAimPoint(entry.aim);
+    var at = aimOf(0);
+    // The slope as text, in simplest form, so the result and the notes can show it.
+    entry.slope = !at ? '' : at.slope.undef ? 'undefined' : at.slope.d === 1 ? String(at.slope.n) : at.slope.n + '/' + at.slope.d;
+    if (moved) {
+      if (leg.state !== 'open') { leg.state = 'open'; leg.marks = {}; }
+      if (leg.msg) { leg.msg = null; }
+      Sound.play('click');
+      if (!was && complete(0)) Sound.play('arm');
+    }
+    updateAim();
+    renderCard(); renderFire(); scheduleFit();
+    if (!done) return;
+    if (!at) { announce('The laser is pointed at itself. Drag to another grid point.'); return; }
+    announce('Pointed at ' + sayNum(x) + ', ' + sayNum(y) + '. m equals ' + saySub(at.y2, at.y1) + ', over ' + saySub(at.x2, at.x1) +
+      ', ' + $('aimChain').getAttribute('aria-label') + '.');
+  }
+  board.onAim(function (a) { setAimPoint(a.x, a.y, a.done, a.moved); });
+  /* The keyboard's way: the arrow keys move the point aimed at, one grid square a press,
+     starting from the laser. Enter fires, from the Fire button. */
+  document.addEventListener('keydown', function (ev) {
+    if (!A() || st.phase !== 'aim' || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    var step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[ev.key];
+    if (!step || document.querySelector('dialog[open]')) return;
+    var tag = ev.target && ev.target.tagName;
+    if (tag === 'SELECT' || tag === 'TEXTAREA' || (tag === 'INPUT' && !ev.target.readOnly)) return;
+    ev.preventDefault();
+    var p = st.puzzle, from = st.entries[0].aim || p.nodes[0];
+    var x = Math.max(p.min, Math.min(p.max, from.x + step[0])), y = Math.max(p.min, Math.min(p.max, from.y + step[1]));
+    setAimPoint(x, y, true, !st.entries[0].aim || x !== from.x || y !== from.y);
+  });
+
   /* The message goes away when the student says so, or starts typing again. Choosing the
      leg's tab brings it back. */
   function closeMessage() {
@@ -1049,6 +1155,7 @@
     void btn.offsetWidth;                    // restart the animation
     if (!reduced()) btn.classList.add('shake');
     selectLeg(missing, false);
+    if (A()) { announce('Not ready to fire. Drag on the grid to point the laser at the Target first.'); return; }
     if (blocked(missing)) {                  // Version B: the path itself has to change first
       ensureVisible($('legCard'));
       announce('Not ready to fire. Leg ' + (missing + 1) + ' runs into ' + blockerName(missing) + '. Move a mirror until the path is clear.');
@@ -1075,7 +1182,8 @@
 
     st.phase = 'firing';
     st.shots++;
-    var steps = P.shotPlan(st.puzzle, st.entries, board.edge());
+    var pointed = A() ? aimOf(0) : null;     // Level 0: the beam goes the way it was pointed
+    var steps = pointed ? P.aimPlan(st.puzzle, pointed.run, pointed.rise, board.edge()) : P.shotPlan(st.puzzle, st.entries, board.edge());
     hideBanner();
     renderHud(); renderTray(); renderCard(); renderFire();
     ensureVisible($('boardWrap'));
@@ -1138,6 +1246,12 @@
         head = (step.near ? 'So close! ' : '') + 'Leg ' + (i + 1) + (step.near ? ' just missed ' : ' missed ') + e.to.name + '.';
       }
       leg.msg = { tone: 'miss', head: head, body: aimNote(i, d.slope) + ' ' + fixNote(d, i), near: !!step.near, short: aimNote(i, d.slope) };
+      if (A()) {                             // Level 0: nothing was typed, so the fix is on the grid
+        leg.marks = {};
+        var back = d.slopeOk;                // the right slope, pointed the wrong way
+        leg.msg.short = back ? 'The slope is right, but the laser is pointed away from the Target.' : aimNote(i, d.slope);
+        leg.msg.body = leg.msg.short + ' Drag on the grid until the dotted line runs through the Target, then fire again.';
+      }
       if (step.aimed) {                      // the slope was right; the way was not clear
         leg.marks = {};
         leg.msg.body = 'Your slope is right, but the way is not clear. Move a mirror.';
@@ -1152,13 +1266,13 @@
     var i = step.leg, leg = st.legs[i], lv = level();
     st.phase = 'aim';
     if (st.shots === 1 && lv.streak) { lv.streak = 0; saveProgress(); }
-    showBanner('miss', leg.msg.near ? 'So close!' : 'Missed', 'Leg ' + (i + 1) + ': fix it and fire again');
+    showBanner('miss', leg.msg.near ? 'So close!' : 'Missed', A() ? 'Point it again and fire' : 'Leg ' + (i + 1) + ': fix it and fire again');
     selectLeg(i, false);
     renderAll();
     var marked = leg.marks.measure ? 'rise' : FIELDS.filter(function (f) { return leg.marks[f]; })[0] || 'slope';
-    focusField(marked);
+    if (!A()) focusField(marked);
     describeBoard('Last shot: ' + leg.msg.head);
-    announce(leg.msg.head + ' ' + leg.msg.body + ' Everything you typed is still here. Fix leg ' + (i + 1) + ' and fire again.');
+    announce(leg.msg.head + ' ' + leg.msg.body + (A() ? '' : ' Everything you typed is still here. Fix leg ' + (i + 1) + ' and fire again.'));
     window.setTimeout(function () { if (st.phase === 'aim') ensureVisible($('legCard')); }, reduced() ? 0 : 900);
   }
 
@@ -1183,7 +1297,8 @@
     $('nextBtn').querySelector('.fire-label').textContent = st.goNext ? 'On to ' + levelInfo(nextId).label : 'Next puzzle';
 
     var note;
-    if (stars === 3) note = M() ? 'First shot, and every rise and run was measured right.' : 'First shot, and every formula was set up correctly.';
+    if (stars === 3 && A()) note = 'First shot. The slope of your beam is worked out below.';
+    else if (stars === 3) note = M() ? 'First shot, and every rise and run was measured right.' : 'First shot, and every formula was set up correctly.';
     else if (slips) note = M() ? 'The beam hit, but a rise or a run was off. Look for the note below.' : 'The beam hit, but a formula box was off. Look for the note below.';
     else if (st.shots === 2) note = 'Hit on your second shot.';
     else note = 'Hit on shot ' + st.shots + '. Every miss was something you fixed.';
@@ -1252,7 +1367,8 @@
     hideBanner();
     board.setPuzzle(st.puzzle);
     board.setMeasure(M());
-    board.setShowCoords(settings.coords && !M());     // measuring is counting squares, not reading coordinates
+    board.setAimTool(A());
+    board.setShowCoords((settings.coords || A()) && !M());     // measuring is counting squares, not reading coordinates
     board.setPlacing(false);
     if (B && !st.puzzle.ready) { st.placing = 0; board.setPlacing(true); }   // straight to placing Mirror A
     refreshSight();
@@ -1263,11 +1379,12 @@
     if (focus) {
       announce('New puzzle. ' + $('mission').textContent);
       if (B && !st.puzzle.ready) $('trayList').children[0].focus({ preventScroll: true });
+      else if (A()) $('fireBtn').focus({ preventScroll: true });
       else focusField(M() ? 'rise' : 'y2');
     }
   }
 
-  function blankEntry() { return { y2: '', y1: '', x2: '', x1: '', slope: '', rise: '', run: '', seg: null }; }
+  function blankEntry() { return { y2: '', y1: '', x2: '', x1: '', slope: '', rise: '', run: '', seg: null, aim: null }; }
   function blankLeg() { return { state: 'open', misses: 0, marks: {}, msg: null, work: false }; }
   function resetLegs() {
     st.entries = st.puzzle.legs.map(blankEntry);
@@ -1276,7 +1393,8 @@
 
   function setMission() {
     var p = st.puzzle, text;
-    if (M()) {
+    if (A()) text = 'Point the laser at the Target: drag on the grid, up or down for the height and left or right for the width. Then fire.';
+    else if (M()) {
       text = p.legs.length === 1
         ? 'Measure the rise and the run from the Laser to the Target, type the slope in simplest form, then fire.'
         : 'Measure the rise and the run of each leg, type each slope in simplest form, then fire.';
@@ -1512,7 +1630,7 @@
     $('largeBtnState').textContent = settings.large ? 'On' : 'Off';
     $('setLarge').checked = settings.large;
     board.setReduced(reduced());
-    board.setShowCoords(settings.coords && !M());
+    board.setShowCoords((settings.coords || A()) && !M());
     document.documentElement.classList.toggle('reduced', reduced());
     document.documentElement.classList.toggle('pad-on', keypadOn());
     $('setSound').checked = settings.sound;

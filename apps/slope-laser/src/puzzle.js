@@ -18,7 +18,12 @@
      rise and run are measured on the grid (app.js, board.js) instead of worked out
      from coordinates. It comes first. Its id is 0 so that scores saved for Levels 1 to 3
      before it existed still belong to them. */
+  /* Level 0 (asked for on 2026-12-21) comes before all of them: a straight shot, no
+     mirrors, and nothing to type. The student drags on the grid to point the laser, and
+     the game fills in the formula from the point aimed at. Its id is -1 because 0 was
+     taken by Measure, and saved scores are kept by id. */
   var LEVELS = [
+    { id: -1, aim: true, mirrors: 0, min: 0, max: 10, label: 'Level 0', detail: 'Point the laser', range: 'Quadrant I' },
     { id: 0, measure: true, mirrors: 1, min: 0, max: 10, label: 'Measure', detail: 'Rise and run', range: 'Quadrant I' },
     { id: 1, mirrors: 1, min: 0, max: 10, label: 'Level 1', detail: '1 mirror', range: 'Quadrant I' },
     { id: 2, mirrors: 2, min: -8, max: 8, label: 'Level 2', detail: '2 mirrors', range: 'All four quadrants' },
@@ -33,6 +38,7 @@
   /* A known-good puzzle per level, used only if random generation fails 900 times in
      a row (it does not in practice; the test generates thousands). */
   var FALLBACK = {
+    '-1': [[2, 2], [8, 6]],
     0: [[1, 2], [4, 8], [9, 3]],
     1: [[1, 2], [4, 8], [9, 3]],
     2: [[-6, -5], [-2, 3], [5, 6], [7, -4]],
@@ -276,7 +282,7 @@
     for (i = 0; i < pts.length - 1; i++) {
       legs.push({ index: i, from: i, to: i + 1, dx: pts[i + 1].x - pts[i].x, dy: pts[i + 1].y - pts[i].y });
     }
-    return { level: L.id, measure: !!L.measure, min: L.min, max: L.max, nodes: nodes, legs: legs };
+    return { level: L.id, measure: !!L.measure, aim: !!L.aim, min: L.min, max: L.max, nodes: nodes, legs: legs };
   }
 
   function attempt(L, plan, rng) {
@@ -549,6 +555,26 @@
       break;
     }
     return steps;
+  }
+
+  /*
+   * Level 0: the laser is pointed by hand, so the beam goes the way it was pointed
+   * (run across, rise up), not merely along a slope. It hits when the target is on
+   * that ray. Same step shape as shotPlan().
+   */
+  function aimPlan(puzzle, run, rise, edge) {
+    var P = puzzle.nodes[0], Q = puzzle.nodes[puzzle.nodes.length - 1];
+    var from = { x: P.x, y: P.y };
+    if (run === 0 && rise === 0) return [];
+    var qx = Q.x - P.x, qy = Q.y - P.y;
+    var along = run * qx + rise * qy;
+    if (run * qy - rise * qx === 0 && along > 0) return [{ leg: 0, outcome: 'hit', from: from, end: { x: Q.x, y: Q.y } }];
+    var lo = puzzle.min - edge, hi = puzzle.max + edge;
+    var tx = run > 0 ? (hi - P.x) / run : run < 0 ? (lo - P.x) / run : Infinity;
+    var ty = rise > 0 ? (hi - P.y) / rise : rise < 0 ? (lo - P.y) / rise : Infinity;
+    var t = Math.min(tx, ty);
+    var off = Math.abs(run * qy - rise * qx) / Math.sqrt(run * run + rise * rise);
+    return [{ leg: 0, outcome: 'miss', from: from, end: { x: P.x + run * t, y: P.y + rise * t }, near: along > 0 && off < 0.8 }];
   }
 
   /* ── Version B: walls in the way, and mirrors the student places ────────── */
@@ -1004,7 +1030,7 @@
     legSlope: legSlope, sameSlope: sameSlope, slopeCode: slopeCode, reduce: reduce,
     fmtNum: fmtNum, fmtSlope: fmtSlope, saySlope: saySlope,
     checkFormula: checkFormula, diagnose: diagnose, diagnoseMeasure: diagnoseMeasure,
-    aimVector: aimVector, shotPlan: shotPlan
+    aimVector: aimVector, shotPlan: shotPlan, aimPlan: aimPlan
   };
 })(typeof module === 'object' && module.exports
   ? (module.exports = globalThis.SlopeLaser = globalThis.SlopeLaser || {})

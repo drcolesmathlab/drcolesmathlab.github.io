@@ -893,6 +893,13 @@ html.wide.pad-on .msg-x { display: inline-flex; align-items: center; position: a
 .card.measuring .points, .card.measuring .f-ref, .card.measuring .f-sub,
 .card.measuring #slopeHelp, .card.measuring #pointsNote { display: none; }
 .card:not(.measuring) .f-meas { display: none; }
+/* ── Level 0: the laser is pointed by dragging on the grid. The formula boxes fill
+   themselves in, and in place of an answer box there is a chain of equals signs ── */
+.card.aiming .f-answer, .card.aiming .undef-row, .card.aiming #slopeHelp, .card.aiming .f-ref { display: none; }
+.card:not(.aiming) .f-chain { display: none; }
+.f-chain { gap: .35em; color: var(--ink); }
+.f-chain .chain-word, .f-chain .chain-num { font-family: var(--mono); font-weight: 700; }
+.f-chain .chain-word { font-size: max(var(--min-text), .8em); }
 .measure-how { margin: 0 0 10px; font-weight: 800; color: var(--ink); }
 .f-meas .cell { flex-direction: row; align-items: center; gap: .5em; }
 .f-meas .cell-word { font-family: var(--sans); font-style: normal; font-weight: 800; min-width: 2.4em; text-align: right; }

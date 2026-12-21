@@ -358,6 +358,16 @@ P.LEVELS.forEach((L) => {
 });
 
 // The beam's direction when the true leg is vertical and a number was typed.
+// Level 0: the beam goes the way it is pointed, and hits when the target is on that ray.
+{
+  const pz = { min: 0, max: 10, nodes: [{ x: 2, y: 2 }, { x: 8, y: 6 }], legs: [{ dx: 6, dy: 4 }] };
+  ok(P.level(-1).aim && P.level(-1).mirrors === 0 && P.LEVELS[0].id === -1, 'level 0 (id -1) is first, with no mirrors');
+  eq(P.aimPlan(pz, 6, 4, 0.7)[0].outcome, 'hit', 'aim: pointed at the target hits');
+  eq(P.aimPlan(pz, 3, 2, 0.7)[0].outcome, 'hit', 'aim: pointed at a nearer point on the same line hits');
+  eq(P.aimPlan(pz, -3, -2, 0.7)[0].outcome, 'miss', 'aim: the right slope pointed away from the target misses');
+  eq(P.aimPlan(pz, 6, 5, 0.7)[0].outcome, 'miss', 'aim: a different slope misses');
+  eq(P.aimPlan(pz, 0, 0, 0.7).length, 0, 'aim: pointed nowhere is no shot');
+}
 eq(P.aimVector({ dx: 0, dy: 5 }, P.parseSlope('2')), { x: 1, y: 2 }, 'vertical leg up, slope 2: fires up and right');
 eq(P.aimVector({ dx: 0, dy: -5 }, P.parseSlope('2')), { x: -1, y: -2 }, 'vertical leg down, slope 2: fires down and left');
 eq(P.aimVector({ dx: -4, dy: 2 }, P.parseSlope('1/2')), { x: -2, y: -1 }, 'leg to the left, slope 1/2: fires left');

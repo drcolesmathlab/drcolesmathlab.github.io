@@ -484,6 +484,17 @@ Then, manually:
   keyboard and screen-reader path, and the number pad shows in this level now, because
   there is a slope to type. Coordinates are left off the grid in this level
   on purpose: counting squares is the point.
+- **Slope Laser's Level 0 is pointing** (asked for on 2026-12-21, built in a hurry for a
+  class that day): a straight shot, no mirrors, nothing typed. It is first in `LEVELS`
+  with id -1, because id 0 was Measure's and scores are saved by id; Measure is kept, after
+  it. The student drags on the grid (`setAimTool`, `onAim` in `src/board.js`; the arrow
+  keys do the same) and the laser points at the grid point under the finger. The game
+  fills the formula boxes from the laser (point 1) and the point aimed at (point 2), draws
+  the run and the rise with the subtraction on each ("7 - 2 = 5"), and after the formula
+  writes a chain: the rise over the run, then the simplest form only when it differs
+  (`renderChain` in `src/app.js`). The beam goes the way it is pointed (`aimPlan` in
+  `src/puzzle.js`), so the right slope pointed away from the target misses. Version B is
+  untouched. Not yet done: a pass in large text and on real devices.
 - **Slope Laser's regular play fits one screen** (asked for on 2026-12-19: no scrolling
   to see the grid, the formula, Fire and the feedback). `fitScreen()` in `src/app.js`
   gives the grid the height that is left after everything else (`--fit` on `#boardWrap`)
