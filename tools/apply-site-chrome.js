@@ -26,7 +26,10 @@
  *   <!-- HOME SCRIPT:START --> search / filter / sort                    (home)
  *   <!-- FOOTER:START -->      pager, disclaimer, footer meta
  *
- * Everything outside the markers is hand-authored page content and is never touched.
+ * Also, outside any markers: the "Dr. Cole's Math Lab" wordmark in an app's top bar
+ * (apps/<slug>/index.html, class="wordmark") is made a link to the home page.
+ *
+ * Everything else outside the markers is hand-authored page content and is never touched.
  *
  * The script is idempotent: run it twice and the second run produces no diff.
  *
@@ -828,6 +831,29 @@ function main() {
         console.log(`  ${next !== before ? '✓ updated' : '· unchanged'}  apps/${slug}/${name}`);
       }
     }
+  }
+
+  /* -- wordmark → home link ------------------------------------------------ */
+  /*
+   * Apps that show the "Dr. Cole's Math Lab" wordmark in their top bar get it turned
+   * into a link back to the site's home page. Done here rather than in each app because
+   * most apps are vendored byte-for-byte from upstream, and a re-vendor would drop a
+   * hand edit; this script runs after every vendor. Idempotent: an existing link is
+   * rewritten to the same markup. Apps without a wordmark are left alone.
+   */
+  const HOME_HREF = '../../index.html';
+  const wordmarkRe = /<(span|a)\b([^>]*\bclass="wordmark"[^>]*)>([\s\S]*?)<\/\1>/;
+  for (const slug of fs.existsSync(appsDir) ? fs.readdirSync(appsDir) : []) {
+    const abs = path.join(appsDir, slug, 'index.html');
+    if (!fs.existsSync(abs)) continue;
+    const before = fs.readFileSync(abs, 'utf8');
+    const m = wordmarkRe.exec(before);
+    if (!m) continue;
+    const link =
+      `<a class="wordmark" href="${HOME_HREF}" style="text-decoration:none">${m[3]}</a>`;
+    const next = before.replace(m[0], link);
+    if (next !== before) fs.writeFileSync(abs, next);
+    console.log(`  ${next !== before ? '✓ updated' : '· unchanged'}  apps/${slug}/index.html  (wordmark → home)`);
   }
 
   /* -- service-worker cache names ------------------------------------------ */
