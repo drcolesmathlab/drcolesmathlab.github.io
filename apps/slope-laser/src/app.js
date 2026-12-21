@@ -239,6 +239,7 @@
       case 'not-undefined': return 'Your rise and run are right, and the run is not 0, so this slope is a number.';
       case 'sign': return 'Your rise and run are right, and so is the size of the slope. Check its sign.';
       case 'reciprocal': return 'Your rise and run are right, but that slope is run over rise. The rise goes on top.';
+      case 'rounded': return 'Your rise and run are right, but that decimal is rounded, and a slope has to be exact. Type it as a fraction in simplest form.';
       default: return 'Your rise and run are right. Write rise over run, ' + sayNum(d.rise) + ' over ' + sayNum(d.run) + ', then reduce it carefully.';
     }
   }
@@ -262,6 +263,8 @@
           (v.y1 < 0 || v.x1 < 0 ? ': subtracting a negative is the same as adding.' : '.');
       case 'reciprocal':
         return 'Your formula is right, but that slope is run over rise. Divide the top by the bottom.';
+      case 'rounded':
+        return 'Your formula is right, but that decimal is rounded, and a slope has to be exact. Type it as a fraction in simplest form.';
       default:
         return 'Your formula is right. Work out the top and the bottom again: ' +
           sub(v.y2, v.y1) + ' and ' + sub(v.x2, v.x1) + '.';

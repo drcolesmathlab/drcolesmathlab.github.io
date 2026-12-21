@@ -206,6 +206,38 @@ ok(!d.slopeOk && d.slopeCode === 'reciprocal', 'reciprocal of a negative slope')
     if (dy + '/' + dx !== best && form(dy + '/' + dx) === 'ok') wrong++;
   }
   eq(wrong, 0, 'simplest form: for every rise and run from -10 to 10, only the reduced form with the sign on top passes');
+  // Decimals (asked for on 2026-12-20: accepted only when exact, no rounding of any sort).
+  // For every slope a puzzle can have: its exact decimal, if it has one, is that slope;
+  // every rounding and every cut-short version to 1..6 places is not, is named 'rounded',
+  // and a shot fired with it misses.
+  let exactBad = 0, roundedHit = 0, roundedCode = 0, tried = 0, exactSeen = 0;
+  for (let dy = -10; dy <= 10; dy++) for (let dx = 1; dx <= 10; dx++) {
+    const correct = P.legSlope({ dx, dy }), r = P.reduce(dy, dx);
+    // the two points of the leg, placed so that both are on a 0..20 grid
+    const pz = { min: -10, max: 30, nodes: [{ x: 5, y: 10, kind: 'laser' }, { x: 5 + dx, y: 10 + dy, kind: 'target' }], legs: [{ from: 0, to: 1, dx, dy }] };
+    for (let k = 1; k <= 6; k++) {
+      const scale = Math.pow(10, k), num = dy * scale, whole = Number.isInteger(num / dx);
+      const forms = whole ? [num / dx] : [Math.floor(num / dx), Math.ceil(num / dx), Math.round(num / dx)];
+      forms.forEach((v) => {
+        const neg = v < 0, a = Math.abs(v), text = (neg ? '-' : '') + Math.floor(a / scale) + '.' + String(a % scale).padStart(k, '0');
+        const typed = P.parseSlope(text), same = P.sameSlope(typed, correct);
+        if (whole) { exactSeen++; if (!same || P.slopeForm(text).ok !== true) exactBad++; return; }
+        tried++;
+        if (same) roundedHit++;
+        if (P.slopeCode(typed, correct) !== 'rounded') roundedCode++;
+        if (P.shotPlan(pz, [{ slope: text }], 2)[0].outcome === 'hit') roundedHit++;
+      });
+    }
+  }
+  ok(exactSeen > 300 && exactBad === 0, `decimals: an exact decimal is the slope it names (${exactSeen} checked)`);
+  eq(roundedHit, 0, "decimals: sweep found no rounded decimal that hits"); ok(tried > 1000 && roundedHit === 0, `decimals: no rounded or cut-short decimal equals the slope or hits (${tried} checked, 1 to 6 places)`);
+  eq(roundedCode, 0, 'decimals: every one of them is named as rounded');
+  eq(P.slopeCode(P.parseSlope('0.6'), P.parseSlope('1/2')), 'arithmetic', 'decimals: 0.6 for 1/2 is a wrong answer, not a rounding');
+  eq(P.slopeCode(P.parseSlope('1.5'), P.parseSlope('5/3')), 'arithmetic', 'decimals: 1.5 for 5/3 is a wrong answer, not a rounding');
+  eq(P.slopeCode(P.parseSlope('0.33'), P.parseSlope('1/3')), 'rounded', 'decimals: 0.33 for 1/3 is rounded');
+  eq(P.slopeCode(P.parseSlope('0.67'), P.parseSlope('2/3')), 'rounded', 'decimals: 0.67 for 2/3 is rounded');
+  eq(P.slopeCode(P.parseSlope('-0.333333'), P.parseSlope('-1/3')), 'rounded', 'decimals: six places of thirds is still rounded');
+  eq(P.slopeCode(P.parseSlope('1/3'), P.parseSlope('1/3')), '', 'decimals: the fraction itself is right');
   // diagnose carries it, and it has nothing to do with being right
   const d = P.diagnose({ legs: [{ from: 0, to: 1, dx: 4, dy: 6 }], nodes: [{ x: 2, y: 1 }, { x: 6, y: 7 }] }, 0, { y2: '7', y1: '1', x2: '6', x1: '2', slope: '6/4' });
   ok(d.complete && d.slopeOk && !d.form.ok && d.form.code === 'reduce', 'diagnose: 6/4 for a slope of 3/2 is right but not in simplest form');

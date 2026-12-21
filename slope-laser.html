@@ -582,8 +582,10 @@ footer.site{position:relative;z-index:1;margin-top:46px;padding-bottom:44px}
             a fraction bar appears with a second box under it for the bottom number. A
             fraction has to be reduced, with any minus sign on the top: 6 over 4 is typed
             as <span class="mono">3/2</span>, 6 over 3 as <span class="mono">2</span>,
-            and &minus;4 over &minus;7 as <span class="mono">4/7</span>. A decimal such
-            as <span class="mono">1.5</span> is accepted too. A leg that goes straight up
+            and &minus;4 over &minus;7 as <span class="mono">4/7</span>. A decimal is
+            accepted only when it is exact, such as <span class="mono">1.5</span> for 3
+            over 2. A rounded one, such as <span class="mono">0.33</span> for 1 over 3,
+            is a wrong answer. A leg that goes straight up
             or down has a 0 on the bottom: choose <strong>undefined</strong>.</li>
           <li><strong>Fire</strong>, once every leg has a slope. The beam follows your slopes
             one leg at a time. If a fraction is not in simplest form yet, Fire waits and a
@@ -679,7 +681,8 @@ footer.site{position:relative;z-index:1;margin-top:46px;padding-bottom:44px}
           <li><strong>Slopes are compared exactly, as fractions.</strong> A decimal counts
             when it is exactly equal (<span class="mono">1.5</span> for
             <span class="mono">3/2</span>), so <span class="mono">0.33</span> is not
-            <span class="mono">1/3</span>. Type the fraction.</li>
+            <span class="mono">1/3</span>. Nothing is rounded, to any number of places:
+            a rounded decimal misses, and the note says to type the fraction.</li>
           <li><strong>A slope names a line, not a direction.</strong> The laser fires along
             your line toward the side the next point is on, so you never have to say
             &ldquo;left&rdquo; or &ldquo;right&rdquo;.</li>

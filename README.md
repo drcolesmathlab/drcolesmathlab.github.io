@@ -443,7 +443,11 @@ Then, manually:
   has at most one horizontal or vertical leg (about 16% each). **A fraction has to be typed
   in simplest form** (asked for on 2026-12-20): `3/2`, not `6/4`; a whole number on its own
   (`2`, not `6/3` or `2/1`; `0`, not `0/5`); any minus sign on the top (`-3/4`, not `3/-4`,
-  and `-3/-4` is `3/4`). A decimal (`1.5`) is still accepted, a mixed number is not, and
+  and `-3/-4` is `3/4`). A decimal is accepted only when it is exactly the slope (`1.5`
+  for 3/2): `parseSlope` reads it as the exact fraction it names and nothing is rounded
+  anywhere, so `0.33` for 1/3 fires and misses, with the note "that decimal is rounded"
+  (`slopeCode` returns `'rounded'`). Dr. Cole's rule, 2026-12-21: rounding of any sort is
+  not acceptable. A mixed number is not accepted, and
   "undefined" is unchanged. `slopeForm` in `puzzle.js` decides, and it looks only at how the
   slope is written, never at whether it is right, so being asked to reduce gives nothing
   away. A slope that is not in simplest form does not fire: the leg counts as not ready,

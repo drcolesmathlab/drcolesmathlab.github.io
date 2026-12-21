@@ -104,12 +104,15 @@
       mixed.simplest = false;
       return mixed;
     }
-    m = s.match(/^([+-]?)(\d{0,4})(?:\.(\d{1,4}))?$/);            // 3, -3, 1.5, .25
+    // A decimal is read as the exact fraction it names (0.33 is 33/100, not 1/3). Nothing
+    // is rounded anywhere, so it is right only when it equals the slope exactly.
+    m = s.match(/^([+-]?)(\d{0,4})(?:\.(\d{1,6}))?$/);            // 3, -3, 1.5, .25
     if (m && (m[2] || m[3])) {
       var frac = m[3] || '';
       var whole = parseInt((m[2] || '0') + frac, 10);
       var dec = reduce(m[1] === '-' ? -whole : whole, Math.pow(10, frac.length));
       dec.simplest = true;
+      dec.places = frac.length;       // decimal places as typed
       return dec;
     }
     return null;
@@ -382,6 +385,10 @@
       if (sameSlope(entered, flip)) return 'reciprocal';
       if (entered.n === -flip.n && entered.d === flip.d) return 'reciprocal';
     }
+    // A decimal that is the slope rounded or cut short: less than one unit in its last
+    // place away. Whole-number arithmetic, so this is exact too.
+    if (entered.places > 0 &&
+        Math.abs(entered.n * correct.d - correct.n * entered.d) * Math.pow(10, entered.places) < entered.d * correct.d) return 'rounded';
     return 'arithmetic';
   }
 
@@ -994,7 +1001,7 @@
     wall: wall, FALLBACK_B: FALLBACK_B, fallbackB: fallbackB,
     generate: generate, validate: validate, FALLBACK: FALLBACK,
     parseInteger: parseInteger, parseSlope: parseSlope, slopeForm: slopeForm,
-    legSlope: legSlope, sameSlope: sameSlope, reduce: reduce,
+    legSlope: legSlope, sameSlope: sameSlope, slopeCode: slopeCode, reduce: reduce,
     fmtNum: fmtNum, fmtSlope: fmtSlope, saySlope: saySlope,
     checkFormula: checkFormula, diagnose: diagnose, diagnoseMeasure: diagnoseMeasure,
     aimVector: aimVector, shotPlan: shotPlan
