@@ -37,7 +37,6 @@
   var progress = Store.loadProgress(LEVEL_IDS, B ? 'b' : '');
   function saveProgress() { Store.saveProgress(progress, B ? 'b' : ''); }
   var settings = Store.loadSettings();
-  var motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   var coarseQuery = window.matchMedia ? window.matchMedia('(pointer: coarse)') : null;
 
   var st = {
@@ -63,7 +62,10 @@
      rise and then the run, and the formula fills itself in. Nothing is typed. */
   function A() { return !!(st.puzzle && st.puzzle.aim); }
 
-  function reduced() { return settings.motion === null ? !!(motionQuery && motionQuery.matches) : settings.motion; }
+  /* Motion is on until the student turns on Reduced motion in Settings. It does not follow the
+     device's reduce-motion setting (Dr. Cole, 2026-12-21): school-managed computers often have
+     that on, which left the beam still on every student's screen. */
+  function reduced() { return settings.motion === true; }
   function keypadOn() { return settings.keypad === null ? !!(coarseQuery && coarseQuery.matches) : settings.keypad; }
   function level() { return progress.levels[st.level]; }
 
@@ -1795,7 +1797,6 @@
     Sound.play('tick');
     announce('Large text ' + (settings.large ? 'on. Every word and number is at least 18 point.' : 'off.'));
   });
-  if (motionQuery && motionQuery.addEventListener) motionQuery.addEventListener('change', applySettings);
 
   /* ── dialogs ─────────────────────────────────────────────────────────── */
 

@@ -43,7 +43,8 @@
     return out;
   }
 
-  /* motion and keypad are null until the student chooses: null follows the device. */
+  /* motion and keypad are null until the student chooses. Null keypad follows the device;
+     null motion means motion on (the device's reduce-motion setting is not used). */
   function loadSettings() {
     var s = read(KEY_SETTINGS) || {};
     return {
