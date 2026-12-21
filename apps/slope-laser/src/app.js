@@ -59,8 +59,8 @@
      grid with a drag, and the slope is rise over run as measured. No coordinates, no
      formula boxes. Everything else about a round is the same. */
   function M() { return !!(st.puzzle && st.puzzle.measure); }
-  /* Level 0 (asked for on 2026-12-21): the laser is pointed by dragging on the grid, and
-     the formula fills itself in from the point aimed at. Nothing is typed. */
+  /* Level 0 (asked for on 2026-12-21): the laser is pointed by two drags on the grid, the
+     rise and then the run, and the formula fills itself in. Nothing is typed. */
   function A() { return !!(st.puzzle && st.puzzle.aim); }
 
   function reduced() { return settings.motion === null ? !!(motionQuery && motionQuery.matches) : settings.motion; }
@@ -325,12 +325,30 @@
     return M() ? P.diagnoseMeasure(st.puzzle, i, st.entries[i]) : P.diagnose(st.puzzle, i, st.entries[i]);
   }
   /* Level 0's version: the boxes are the game's own, so there is nothing to mark. The
-     point aimed at is point 2 and the laser is point 1. */
-  function aimOf(i) {
+     laser is point 1, and point 2 is where the rise and then the run lead from it. Each
+     is set by its own drag, the rise first (Dr. Cole, 2026-12-21): entry.aim holds
+     { rise, run, riseSet, runSet }, where a number that is not yet set is the one under
+     the finger, and null is no number at all. */
+  function aimStep() {
+    var a = st.entries[0].aim;
+    return !a.riseSet ? 'rise' : !a.runSet ? 'run' : 'done';
+  }
+  /* What there is to show so far: the top of the formula once there is a rise, the
+     bottom once there is a run. */
+  function aimShown(i) {
     var a = st.entries[i].aim, L = st.puzzle.nodes[0];
-    if (!a || (a.x === L.x && a.y === L.y)) return null;
-    var rise = a.y - L.y, run = a.x - L.x;
-    return { x2: a.x, y2: a.y, x1: L.x, y1: L.y, rise: rise, run: run, slope: run === 0 ? { undef: true } : P.reduce(rise, run) };
+    return {
+      y2: a.rise === null ? null : L.y + a.rise, y1: a.rise === null ? null : L.y,
+      x2: a.run === null ? null : L.x + a.run, x1: a.run === null ? null : L.x,
+      rise: a.rise, run: a.run
+    };
+  }
+  /* The laser as pointed: both set, and not both 0. `live` takes the run under the finger
+     too, so the barrel and the chain can follow the second drag. */
+  function aimOf(i, live) {
+    var a = st.entries[i].aim, L = st.puzzle.nodes[0];
+    if (!a || !a.riseSet || a.run === null || (!a.runSet && !live) || (a.rise === 0 && a.run === 0)) return null;
+    return { x2: L.x + a.run, y2: L.y + a.rise, x1: L.x, y1: L.y, rise: a.rise, run: a.run, slope: a.run === 0 ? { undef: true } : P.reduce(a.rise, a.run) };
   }
   function diagAim(i) {
     var a = aimOf(i), correct = P.legSlope(st.puzzle.legs[i]);
@@ -362,7 +380,6 @@
     switch (f.code) {
       case 'zero': head += 'simplify your slope.'; body = '0 divided by any number is 0. Type 0 on its own.'; break;
       case 'two-negatives': head += 'simplify your slope.'; body = 'A negative divided by a negative is positive. Take off both minus signs' + (n % d === 0 || P.reduce(n, d).d !== d ? ', then reduce.' : '.'); break;
-      case 'minus-bottom': head += 'move the minus sign.'; body = 'Write a negative fraction with its minus sign on the top number, not the bottom' + (f.by > 1 ? ', then reduce.' : '.'); break;
       case 'whole': head += 'simplify your slope.'; body = f.d === 1 ? 'A number over 1 is just that number. Type it on its own.' : P.fmtNum(f.n) + ' divided by ' + P.fmtNum(f.d) + ' is a whole number. Type the whole number.'; break;
       case 'mixed': head += 'write one fraction.'; body = 'Type the slope as one fraction, top over bottom, not as a mixed number.'; break;
       default: head += 'reduce your fraction.'; body = n + ' and ' + d + ' can both be divided by ' + f.by + '. Write the slope in simplest form.';
@@ -461,7 +478,7 @@
     }
     if (leg.state === 'miss') return { cls: 'miss', text: '\u2717 missed', say: 'missed' };
     if (d.complete && t && !d.form.ok) {     // typed, but not in simplest form: Fire waits
-      return { cls: 'slip', text: d.form.code === 'minus-bottom' ? 'sign' : 'reduce', slope: t, say: 'not in simplest form yet, ' + t.say };
+      return { cls: 'slip', text: 'reduce', slope: t, say: 'not in simplest form yet, ' + t.say };
     }
     if (d.complete && t) return { cls: 'armed', text: eq, slope: t, say: 'ready, slope ' + t.say };
     return { cls: 'todo', text: 'to do', say: 'to do' };
@@ -556,15 +573,17 @@
     var aiming = A();
     card.classList.toggle('aiming', aiming);
     $('aimHelp').hidden = !aiming;
+    $('aimSteps').hidden = !aiming;
     if (aiming) {                            // Level 0: point 2 is wherever the laser is pointed
-      var at = aimOf(i);
+      var sh = aimShown(i);
       $('legTitle').textContent = 'Point the laser at the Target';
       $('pt2Name').textContent = 'Aim point';
       $('pt1Coord').textContent = coordText(e.from);
-      $('pt2Coord').textContent = at ? '(' + P.fmtNum(at.x2) + ', ' + P.fmtNum(at.y2) + ')' : 'drag on the grid';
+      $('pt2Coord').textContent = '(' + (sh.x2 === null ? '?' : P.fmtNum(sh.x2)) + ', ' + (sh.y2 === null ? '?' : P.fmtNum(sh.y2)) + ')';
       $('pointsNote').hidden = true;
-      ['y2', 'y1', 'x2', 'x1'].forEach(function (f) { entry[f] = at ? String(at[f]) : ''; });
-      renderChain(at);
+      ['y2', 'y1', 'x2', 'x1'].forEach(function (f) { entry[f] = sh[f] === null ? '' : String(sh[f]); });
+      renderChain(aimOf(i, true));
+      renderAimSteps();
     }
     var m = M();
     card.classList.toggle('measuring', m);
@@ -604,7 +623,8 @@
   function renderChain(at) {
     var host = $('aimChain');
     host.textContent = '';
-    if (!at) { host.removeAttribute('aria-label'); return; }
+    if (!at) { host.removeAttribute('aria-label'); host.removeAttribute('role'); return; }
+    host.setAttribute('role', 'img');
     var say = 'equals ' + sayNum(at.rise) + ' over ' + sayNum(at.run);
     host.appendChild(el('span', 'f-eq', '='));
     host.appendChild(fracEl(P.fmtNum(at.rise), P.fmtNum(at.run), sayNum(at.rise) + ' over ' + sayNum(at.run)));
@@ -658,17 +678,18 @@
     }
     var hint;
     if (firing) hint = 'The beam is on its way.';
-    else if (A()) hint = all ? (st.shots ? 'Pointed. Fire again.' : 'Pointed. Fire when you are.') : 'Drag on the grid to point the laser at the Target.';
+    else if (A()) hint = all ? (st.shots ? 'Pointed. Fire again.' : 'Pointed. Fire when you are.') : aimNeeds();
     else if (all) hint = st.shots ? 'All ' + n + ' slopes ready. Fire again.' : 'All ' + n + ' slopes ready. Fire when you are.';
     else if (blocked(firstIncomplete(0))) hint = 'Leg ' + (firstIncomplete(0) + 1) + ' runs into ' + blockerName(firstIncomplete(0)) + '. Move a mirror first.';
     else hint = ready + ' of ' + n + ' slopes ready. Leg ' + (firstIncomplete(0) + 1) + ' ' + stillNeeds(firstIncomplete(0)) + '.';
     $('fireHint').textContent = hint;
+    updateLive();
   }
 
   /* What leg i is waiting for, in a few words. */
   function stillNeeds(i) {
     if (needsForm(i)) return 'needs its slope in simplest form';
-    if (A()) return 'still needs pointing: drag on the grid';
+    if (A()) return 'still needs its rise and its run';
     var f = firstEmptyField(i);
     if (M()) return f === 'rise' || f === 'run' ? 'still needs measuring' : 'still needs its slope';
     return f === 'slope' || f === 'slopeD' ? 'still needs its slope' : 'still needs its formula';
@@ -859,7 +880,7 @@
     st.msgOpen = true;
     board.setActive(i);
     board.setReview(st.phase === 'won' || st.legs[i].work ? i : -1);
-    renderChips(); renderCard();
+    renderChips(); renderCard(); updateLive();
     if (st.phase === 'won') {
       board.setSegment(null);
       Array.prototype.forEach.call($('resultList').children, function (li, k) { li.classList.toggle('on', k === i); });
@@ -934,9 +955,23 @@
     focusField('slope', true, true);
   }
 
+  /* Level 1 only (Dr. Cole, 2026-12-21): the grid shows what the formula boxes say as
+     they are filled in. Both y-values in: the rise they make, as an arrow from the point
+     the leg starts at, labelled at its tip ("Rise 5", "Rise −5"). Both x-values in: the
+     run, as an arrow from the end of the rise ("Run 3"). The numbers are the student's
+     own, so a wrong box shows as an arrow that does not reach the next point. */
+  function liveShown() { return !B && !!st.puzzle && st.puzzle.level === 1 && !M() && !A(); }
+  function updateLive() {
+    if (!liveShown() || st.phase === 'won') { board.setLive(null); return; }
+    var e = st.entries[st.active];
+    var y2 = P.parseInteger(e.y2), y1 = P.parseInteger(e.y1), x2 = P.parseInteger(e.x2), x1 = P.parseInteger(e.x1);
+    var rise = y2 !== null && y1 !== null ? y2 - y1 : null, run = x2 !== null && x1 !== null ? x2 - x1 : null;
+    board.setLive(rise === null && run === null ? null : { leg: st.active, rise: rise, run: run });
+  }
+
   /* The barrel swings to leg 1's slope as soon as there is one. */
   function updateAim() {
-    if (A()) { var at = aimOf(0); board.setAim(at ? { x: at.run, y: at.rise } : null); return; }
+    if (A()) { var at = aimOf(0, true); board.setAim(at ? { x: at.run, y: at.rise } : null); return; }
     var s = P.parseSlope(st.entries[0].slope);
     board.setAim(s ? P.aimVector(st.puzzle.legs[0], s) : null);
   }
@@ -1031,42 +1066,138 @@
 
   /* ── Level 0: pointing the laser ─────────────────────────────────────── */
 
-  /* The laser is pointed at grid point (x, y). The formula, the chain and the barrel
-     follow; `done` is the end of a drag (or a key press), when it is read out. */
-  function setAimPoint(x, y, done, moved) {
-    if (!A() || st.phase !== 'aim') return;
-    var entry = st.entries[0], leg = st.legs[0], was = complete(0);
-    entry.aim = { x: x, y: y };
-    board.setAimPoint(entry.aim);
-    var at = aimOf(0);
+  /* Two steps, in order: the rise, then the run. Each is one drag on the grid (or the
+     arrow keys and Enter, or the step's own button), and letting go sets it. A drag that
+     goes nowhere sets 0: a flat shot is a rise of 0 and then a run, a shot straight up
+     is a rise and then a run of 0. Rise over run, so the rise always comes first. */
+  var DRAG = coarseQuery && coarseQuery.matches ? 'drag' : 'click and drag';
+  function aimWord(step, n) {
+    if (n === 0) return step === 'rise' ? 'no rise' : 'no run';
+    return Math.abs(n) + (step === 'rise' ? (n > 0 ? ' up' : ' down') : (n > 0 ? ' right' : ' left'));
+  }
+  /* What Level 0 is waiting for, for the line under the Fire button. */
+  function aimNeeds() {
+    var a = st.entries[0].aim, step = aimStep();
+    if (step === 'rise') return 'Step 1, the rise: ' + DRAG + ' up or down on the grid.';
+    if (step === 'run') return 'Step 2, the run: ' + DRAG + ' left or right on the grid.';
+    return a.rise === 0 && a.run === 0 ? 'A rise of 0 and a run of 0 go nowhere. Drag again, the rise first.' : '';
+  }
+  function renderAimSteps() {
+    var a = st.entries[0].aim, step = aimStep();
+    [['rise', 'aimRise', 'up or down', 'up and down'], ['run', 'aimRun', 'left or right', 'left and right']].forEach(function (r) {
+      var name = r[0], btn = $(r[1] + 'Btn'), on = step === name, set = a[name + 'Set'], v = a[name];
+      var waits = name === 'run' && step === 'rise';       // the run cannot come before the rise
+      btn.classList.toggle('on', on);
+      btn.classList.toggle('set', set);
+      btn.setAttribute('aria-disabled', String(waits));
+      $(r[1] + 'Val').textContent = v === null ? '' : P.fmtNum(v);
+      $(r[1] + 'How').textContent = set ? 'set' : waits ? 'after the rise' : 'drag ' + r[2];
+      // The rest, for a screen reader: the button's name is its words, its number, then this.
+      $(r[1] + 'Say').textContent = set ? '. Press to set it again.' : waits ? '' :
+        '. Drag on the grid, or use the ' + r[3] + ' arrow keys, then press Enter to set it.';
+    });
+  }
+  /* Everything that follows the two numbers: the grid, the barrel, the card, Fire. */
+  function aimSync() {
+    var entry = st.entries[0], a = entry.aim, at = aimOf(0);
     // The slope as text, in simplest form, so the result and the notes can show it.
     entry.slope = !at ? '' : at.slope.undef ? 'undefined' : at.slope.d === 1 ? String(at.slope.n) : at.slope.n + '/' + at.slope.d;
-    if (moved) {
-      if (leg.state !== 'open') { leg.state = 'open'; leg.marks = {}; }
-      if (leg.msg) { leg.msg = null; }
-      Sound.play('click');
-      if (!was && complete(0)) Sound.play('arm');
-    }
+    board.setAimState({ rise: a.rise, run: a.run, step: aimStep() });
     updateAim();
     renderCard(); renderFire(); scheduleFit();
-    if (!done) return;
-    if (!at) { announce('The laser is pointed at itself. Drag to another grid point.'); return; }
-    announce('Pointed at ' + sayNum(x) + ', ' + sayNum(y) + '. m equals ' + saySub(at.y2, at.y1) + ', over ' + saySub(at.x2, at.x1) +
-      ', ' + $('aimChain').getAttribute('aria-label') + '.');
   }
-  board.onAim(function (a) { setAimPoint(a.x, a.y, a.done, a.moved); });
-  /* The keyboard's way: the arrow keys move the point aimed at, one grid square a press,
-     starting from the laser. Enter fires, from the Fire button. */
+  /* A new try: the last shot's marks and its note have had their say. */
+  function aimFresh() {
+    var leg = st.legs[0];
+    if (leg.state !== 'open') { leg.state = 'open'; leg.marks = {}; }
+    leg.msg = null;
+  }
+  /* Set a step again. Setting the rise again takes the run with it: the order is the point. */
+  function aimReopen(step) {
+    var a = st.entries[0].aim;
+    a.run = null; a.runSet = false;
+    if (step === 'rise') { a.rise = null; a.riseSet = false; }
+    aimFresh();
+  }
+  /* The number under the finger (or the arrow keys) for the step that is open: how far
+     from the laser, kept on the grid. It is not set until the drag ends. */
+  function aimMove(value) {
+    var step = aimStep();
+    if (step === 'done') return;
+    var a = st.entries[0].aim, p = st.puzzle, L = p.nodes[0], base = step === 'rise' ? L.y : L.x;
+    value = Math.max(p.min - base, Math.min(p.max - base, value));
+    if (value !== (a[step] === null ? 0 : a[step])) Sound.play('click');
+    a[step] = value;
+    aimSync();
+  }
+  /* Letting go, Enter, or the step's button: the step is set, at 0 if nothing moved. */
+  function aimCommit(fromKeys) {
+    var step = aimStep();
+    if (step === 'done') return;
+    var a = st.entries[0].aim, L = st.puzzle.nodes[0];
+    if (a[step] === null) a[step] = 0;
+    a[step + 'Set'] = true;
+    Sound.play('tick');
+    aimSync();
+    if (complete(0)) Sound.play('arm');
+    if (step === 'rise') {
+      announce('Rise set: ' + aimWord('rise', a.rise) + '. ' + saySub(L.y + a.rise, L.y) + ' is ' + sayNum(a.rise) + '. Step 2, the run: drag left or right.');
+      if (fromKeys) $('aimRunBtn').focus({ preventScroll: true });
+      return;
+    }
+    var at = aimOf(0);
+    if (!at) { announce('Run set: no run. A rise of 0 and a run of 0 go nowhere. Set them again, the rise first.'); if (fromKeys) $('aimRiseBtn').focus({ preventScroll: true }); return; }
+    announce('Run set: ' + aimWord('run', a.run) + '. m equals ' + saySub(at.y2, at.y1) + ', over ' + saySub(at.x2, at.x1) +
+      ', ' + $('aimChain').getAttribute('aria-label') + '. Ready to fire.');
+    if (fromKeys) $('fireBtn').focus({ preventScroll: true });
+  }
+  board.onAim(function (o) {
+    if (!A() || st.phase !== 'aim') return;
+    var a = st.entries[0].aim;
+    if (o.phase === 'start') {               // a press on the grid: both set already means a new try
+      if (aimStep() === 'done') aimReopen('rise');
+      aimFresh();
+      aimMove(0);
+    } else if (o.phase === 'move') aimMove(o.value);
+    else if (o.phase === 'end') aimCommit(false);
+    else if (aimStep() !== 'done') { a[aimStep()] = null; aimSync(); }     // the drag was taken away: not set
+  });
+  $('aimRiseBtn').addEventListener('click', function () {
+    if (!A() || st.phase !== 'aim') return;
+    if (aimStep() === 'rise') { aimCommit(true); return; }
+    aimReopen('rise'); Sound.play('tick'); aimSync();
+    announce('Step 1, the rise: drag up or down.');
+  });
+  $('aimRunBtn').addEventListener('click', function () {
+    if (!A() || st.phase !== 'aim') return;
+    var step = aimStep();
+    if (step === 'run') { aimCommit(true); return; }
+    if (step === 'rise') { Sound.play('nudge'); announce('The rise comes first. Set the rise, then the run.'); return; }
+    aimReopen('run'); Sound.play('tick'); aimSync();
+    announce('Step 2, the run: drag left or right.');
+  });
+  /* The keyboard's way: up and down change the rise, Enter sets it; then left and right
+     change the run, and Enter sets that. The other pair of arrows does nothing in a step. */
   document.addEventListener('keydown', function (ev) {
     if (!A() || st.phase !== 'aim' || ev.altKey || ev.ctrlKey || ev.metaKey) return;
-    var step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[ev.key];
-    if (!step || document.querySelector('dialog[open]')) return;
-    var tag = ev.target && ev.target.tagName;
+    var tag = ev.target && ev.target.tagName, step = aimStep();
+    if (document.querySelector('dialog[open]')) return;
+    if (ev.key === 'Enter') {                // off a button or a link, Enter sets the open step
+      if (step === 'done' || tag === 'BUTTON' || tag === 'A' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'SUMMARY' || (tag === 'INPUT' && !ev.target.readOnly)) return;
+      ev.preventDefault();
+      aimCommit(true);
+      return;
+    }
+    var move = { ArrowLeft: ['run', -1], ArrowRight: ['run', 1], ArrowUp: ['rise', 1], ArrowDown: ['rise', -1] }[ev.key];
+    if (!move) return;
     if (tag === 'SELECT' || tag === 'TEXTAREA' || (tag === 'INPUT' && !ev.target.readOnly)) return;
     ev.preventDefault();
-    var p = st.puzzle, from = st.entries[0].aim || p.nodes[0];
-    var x = Math.max(p.min, Math.min(p.max, from.x + step[0])), y = Math.max(p.min, Math.min(p.max, from.y + step[1]));
-    setAimPoint(x, y, true, !st.entries[0].aim || x !== from.x || y !== from.y);
+    if (step === 'done') { announce('The rise and the run are both set. Press Step 1 to set them again.'); return; }
+    if (move[0] !== step) { announce(step === 'rise' ? 'The rise comes first: up or down.' : 'Now the run: left or right.'); return; }
+    aimFresh();
+    var a = st.entries[0].aim;
+    aimMove((a[step] === null ? 0 : a[step]) + move[1]);
+    announce((step === 'rise' ? 'Rise ' : 'Run ') + sayNum(st.entries[0].aim[step]) + '.');
   });
 
   /* The message goes away when the student says so, or starts typing again. Choosing the
@@ -1155,7 +1286,7 @@
     void btn.offsetWidth;                    // restart the animation
     if (!reduced()) btn.classList.add('shake');
     selectLeg(missing, false);
-    if (A()) { announce('Not ready to fire. Drag on the grid to point the laser at the Target first.'); return; }
+    if (A()) { announce('Not ready to fire. ' + (aimNeeds() || 'Set the rise, then the run.')); return; }
     if (blocked(missing)) {                  // Version B: the path itself has to change first
       ensureVisible($('legCard'));
       announce('Not ready to fire. Leg ' + (missing + 1) + ' runs into ' + blockerName(missing) + '. Move a mirror until the path is clear.');
@@ -1250,7 +1381,7 @@
         leg.marks = {};
         var back = d.slopeOk;                // the right slope, pointed the wrong way
         leg.msg.short = back ? 'The slope is right, but the laser is pointed away from the Target.' : aimNote(i, d.slope);
-        leg.msg.body = leg.msg.short + ' Drag on the grid until the dotted line runs through the Target, then fire again.';
+        leg.msg.body = leg.msg.short + ' Set the rise and then the run again, so the dotted line runs through the Target, and fire again.';
       }
       if (step.aimed) {                      // the slope was right; the way was not clear
         leg.marks = {};
@@ -1370,6 +1501,7 @@
     board.setAimTool(A());
     board.setShowCoords((settings.coords || A()) && !M());     // measuring is counting squares, not reading coordinates
     board.setPlacing(false);
+    if (A()) board.setAimState({ rise: null, run: null, step: 'rise' });
     if (B && !st.puzzle.ready) { st.placing = 0; board.setPlacing(true); }   // straight to placing Mirror A
     refreshSight();
 
@@ -1379,12 +1511,12 @@
     if (focus) {
       announce('New puzzle. ' + $('mission').textContent);
       if (B && !st.puzzle.ready) $('trayList').children[0].focus({ preventScroll: true });
-      else if (A()) $('fireBtn').focus({ preventScroll: true });
+      else if (A()) $('aimRiseBtn').focus({ preventScroll: true });
       else focusField(M() ? 'rise' : 'y2');
     }
   }
 
-  function blankEntry() { return { y2: '', y1: '', x2: '', x1: '', slope: '', rise: '', run: '', seg: null, aim: null }; }
+  function blankEntry() { return { y2: '', y1: '', x2: '', x1: '', slope: '', rise: '', run: '', seg: null, aim: { rise: null, run: null, riseSet: false, runSet: false } }; }
   function blankLeg() { return { state: 'open', misses: 0, marks: {}, msg: null, work: false }; }
   function resetLegs() {
     st.entries = st.puzzle.legs.map(blankEntry);
@@ -1393,7 +1525,7 @@
 
   function setMission() {
     var p = st.puzzle, text;
-    if (A()) text = 'Point the laser at the Target: drag on the grid, up or down for the height and left or right for the width. Then fire.';
+    if (A()) text = 'Point the laser at the Target in two drags on the grid: first the rise, up or down, then the run, left or right. Then fire.';
     else if (M()) {
       text = p.legs.length === 1
         ? 'Measure the rise and the run from the Laser to the Target, type the slope in simplest form, then fire.'

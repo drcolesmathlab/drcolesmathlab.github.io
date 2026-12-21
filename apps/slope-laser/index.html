@@ -85,6 +85,26 @@
           </dl>
           <p class="hint" id="pointsNote" hidden>Coordinates are hidden. Read each point from the grid.</p>
 
+          <!-- Level 0 only: the laser is pointed in two steps, in order, because slope is
+               rise over run: the rise first (a drag up or down on the grid), then the run
+               (a drag left or right). Each button shows its step's number once there is
+               one. Pressing the open step sets it where it is (0 if nothing was dragged);
+               pressing a step that is set opens it again (Dr. Cole, 2026-12-21). -->
+          <div class="aim-steps" id="aimSteps" role="group" aria-label="Point the laser in two steps" hidden>
+            <button type="button" class="aim-step" id="aimRiseBtn">
+              <span class="aim-step-n" aria-hidden="true">1</span>
+              <span class="aim-step-t"><b>Rise</b><span class="aim-step-d" id="aimRiseHow">drag up or down</span></span>
+              <span class="aim-step-v" id="aimRiseVal"></span>
+              <span class="sr-only" id="aimRiseSay"></span>
+            </button>
+            <button type="button" class="aim-step" id="aimRunBtn">
+              <span class="aim-step-n" aria-hidden="true">2</span>
+              <span class="aim-step-t"><b>Run</b><span class="aim-step-d" id="aimRunHow">drag left or right</span></span>
+              <span class="aim-step-v" id="aimRunVal"></span>
+              <span class="sr-only" id="aimRunSay"></span>
+            </button>
+          </div>
+
           <!-- The measuring level: no coordinates and no formula boxes. The student drags
                on the grid from one end of the leg to the other, and the tool fills in the
                rise and the run (they can be typed as well, which is the keyboard's way).
@@ -141,7 +161,7 @@
             </span>
             <!-- Level 0 only: what the filled-in formula comes to. app.js writes "= 6 over 4",
                  and "= 3 over 2" after it when the first fraction can be simplified. -->
-            <span class="f-part f-chain" id="aimChain" role="img"></span>
+            <span class="f-part f-chain" id="aimChain"></span>
             <span class="f-part f-answer">
               <span class="f-eq" aria-hidden="true">=</span>
               <!-- One box for a whole number. Typing / turns it into a stacked fraction:
@@ -166,7 +186,7 @@
             </span>
           </div>
           <p class="hint" id="slopeHelp">A whole number, or a fraction in simplest form. Type <kbd>/</kbd> for the fraction bar.</p>
-          <p class="hint" id="aimHelp" hidden>Drag on the grid to point the laser. Up or down sets the height, left or right sets the width. The arrow keys work too.</p>
+          <p class="hint" id="aimHelp" hidden>A press that goes nowhere sets 0.<span class="keys-note"> The arrow keys and Enter work too.</span></p>
           <p class="hint" id="measureHelp" hidden>Up and right are positive, down and left are negative. You can also tap one point, then the other, or type the two numbers. Then type the slope in simplest form: <kbd>/</kbd> makes the fraction bar.</p>
 
           <!-- Where the grid is stacked on top of the formula (a phone), this sits over the
@@ -246,9 +266,10 @@
         in the list, then a grid point. Dotted lines show the path the beam would take, and a
         cross marks any spot where a wall cuts it. Move a mirror until every leg is clear. The beam
         visits the mirrors in order: A, then B, then C.</li>
-      <li data-only="a"><b>Level 0 is pointing.</b> Drag on the grid to point the laser at the target: up or
-        down sets the height, left or right sets the width. The game writes the two points into the
-        slope formula for you and shows each subtraction on the grid. Nothing is typed.</li>
+      <li data-only="a"><b>Level 0 is pointing.</b> Point the laser at the target in two drags on the grid,
+        in order: first the <b>rise</b>, up or down, then the <b>run</b>, left or right. A press that goes
+        nowhere sets 0, so a flat shot is a rise of 0 and then a run. The game writes the two points into
+        the slope formula for you and shows each subtraction on the grid. Nothing is typed.</li>
       <li><b>Then measure.</b> On the level called <b>Measure</b>, drag on the grid from one end
         of a leg to the other. The tool counts the <b>run</b> (across) and the <b>rise</b> (up or down)
         in whole grid squares. Tapping one point and then the other works too. Then type the slope,
@@ -258,10 +279,12 @@
         <span class="how-formula"><i>m</i> = (y<sub>2</sub> &minus; y<sub>1</sub>) / (x<sub>2</sub> &minus; x<sub>1</sub>)</span>
         Either point can be point 2, as long as the top and the bottom use the same order.
         Each number goes inside its own parentheses, so a negative keeps its sign:
-        <span class="mono">(3) &minus; (&minus;2)</span>.</li>
+        <span class="mono">(3) &minus; (&minus;2)</span>.
+        <span data-only="a">On Level 1 the grid shows your numbers as you type: an arrow for your rise, then one for your run.</span></li>
       <li><b>Work out the slope</b> and type it: a whole number, or a fraction. For a fraction, type
         the top, then <kbd>/</kbd> for the bar, then the bottom. <b>A fraction has to be in simplest
-        form</b>, with any minus sign on top: 6 over 4 is typed as 3 over 2, and 6 over 3 as 2. Fire
+        form</b>: 6 over 4 is typed as 3 over 2, and 6 over 3 as 2. A negative fraction takes one minus
+        sign, on the top or on the bottom. Fire
         waits until it is, and tells you what to change; it does not count against you.
         A decimal counts only when it is exact, never rounded: 1.5 for 3 over 2, but not 0.33 for 1 over 3.
         A leg that goes straight up or down has a 0 on the bottom, so its slope is <b>undefined</b>.</li>

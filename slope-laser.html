@@ -581,9 +581,11 @@ footer.site{position:relative;z-index:1;margin-top:46px;padding-bottom:44px}
           <li><strong>Work out the slope and type it in simplest form.</strong> A whole
             number or a fraction. For a fraction, type the top number, then <kbd>/</kbd>:
             a fraction bar appears with a second box under it for the bottom number. A
-            fraction has to be reduced, with any minus sign on the top: 6 over 4 is typed
+            fraction has to be reduced: 6 over 4 is typed
             as <span class="mono">3/2</span>, 6 over 3 as <span class="mono">2</span>,
-            and &minus;4 over &minus;7 as <span class="mono">4/7</span>. A decimal is
+            and &minus;4 over &minus;7 as <span class="mono">4/7</span>. A negative
+            fraction takes one minus sign, on the top or on the bottom of the stacked
+            fraction: &minus;1 over 3 and 1 over &minus;3 are both accepted. A decimal is
             accepted only when it is exact, such as <span class="mono">1.5</span> for 3
             over 2. A rounded one, such as <span class="mono">0.33</span> for 1 over 3,
             is a wrong answer. A leg that goes straight up
@@ -612,10 +614,13 @@ footer.site{position:relative;z-index:1;margin-top:46px;padding-bottom:44px}
         <h3>Levels</h3>
         <ul>
           <li><strong>Level 0</strong>: the place to start. No mirrors and nothing to type.
-            Drag on the grid to point the laser at the target: up or down sets the height,
-            left or right sets the width. The game writes the two points into the slope
-            formula, shows each subtraction on the grid, and simplifies the fraction when
-            it can be simplified.</li>
+            Point the laser at the target in two drags on the grid, always in the same
+            order: first the <strong>rise</strong>, up or down, then the
+            <strong>run</strong>, left or right. A press that goes nowhere sets 0, so a
+            flat shot is a rise of 0 and then a run. The game writes the two points into
+            the slope formula (the rise fills the top, the run fills the bottom), shows
+            each subtraction on the grid, and simplifies the fraction when it can be
+            simplified.</li>
           <li><strong>Measure</strong>: the next step. One mirror, Quadrant I, and no
             formula yet. Drag on the grid from one point to the next (or tap the first
             point, then the second) and the game draws the rise and the run and counts
@@ -623,7 +628,10 @@ footer.site{position:relative;z-index:1;margin-top:46px;padding-bottom:44px}
             slope: the rise over the run, in simplest form. You can also type the rise
             and the run in their two boxes.</li>
           <li><strong>Level 1</strong>: one mirror, so two slopes. Quadrant I only, with
-            coordinates from 0 to 10.</li>
+            coordinates from 0 to 10. As you fill in the formula, the grid shows what your
+            numbers make: an arrow for your rise once both y-values are in, then an arrow
+            for your run once both x-values are in, each labelled at its tip. If the
+            arrows do not end on the next point, a box is off.</li>
           <li><strong>Level 2</strong>: two mirrors, three slopes. All four quadrants, from
             &minus;8 to 8, so you will be subtracting negatives.</li>
           <li><strong>Level 3</strong>: three mirrors, four slopes. All four quadrants.</li>
@@ -733,8 +741,8 @@ footer.site{position:relative;z-index:1;margin-top:46px;padding-bottom:44px}
             line with slope 0. A 0 on the bottom is a vertical line, and its slope is
             undefined.</li>
           <li><strong>Simplest form.</strong> A slope that is a fraction is written
-            reduced, with any minus sign on the top number, and a fraction that comes out
-            whole is written as the whole number. The game holds the shot until it is,
+            reduced, with one minus sign at most (on the top or on the bottom), and a fraction
+            that comes out whole is written as the whole number. The game holds the shot until it is,
             names what to change, and takes nothing away for it.</li>
           <li><strong>Either order gives the same slope.</strong> Swapping which point is
             point 2 changes both signs, and a negative over a negative is positive, so

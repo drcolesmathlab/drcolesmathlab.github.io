@@ -19,8 +19,8 @@
      from coordinates. It comes first. Its id is 0 so that scores saved for Levels 1 to 3
      before it existed still belong to them. */
   /* Level 0 (asked for on 2026-12-21) comes before all of them: a straight shot, no
-     mirrors, and nothing to type. The student drags on the grid to point the laser, and
-     the game fills in the formula from the point aimed at. Its id is -1 because 0 was
+     mirrors, and nothing to type. The student points the laser with two drags on the grid,
+     the rise and then the run, and the game fills in the formula from the point aimed at. Its id is -1 because 0 was
      taken by Measure, and saved scores are kept by id. */
   var LEVELS = [
     { id: -1, aim: true, mirrors: 0, min: 0, max: 10, label: 'Level 0', detail: 'Point the laser', range: 'Quadrant I' },
@@ -154,7 +154,8 @@
     if (n === 0) out.code = 'zero';
     else if (neg.test(m[1]) && neg.test(m[2])) out.code = 'two-negatives';
     else if (n % d === 0) { out.code = 'whole'; out.by = d; }
-    else if (d < 0) { out.code = 'minus-bottom'; out.by = gcd(n, d); }
+    // One minus sign may sit on the top or on the bottom: the answer box is a stacked
+    // fraction, where 1 over -3 reads as clearly as -1 over 3 (Dr. Cole, 2026-12-21).
     else if (gcd(n, d) > 1) { out.code = 'reduce'; out.by = gcd(n, d); }
     else return { ok: true };
     return out;
