@@ -108,6 +108,7 @@ too. Aim for:
 - A live region (`aria-live`) announcing results/feedback where that makes sense.
 - No mandatory timer, or a pause.
 - Respect `prefers-reduced-motion`.
+  - **Exception: the Slope Laser app** (`apps/slope-laser/`), decided by Dr. Cole on 2026-12-21. It animates by default and ignores the device's reduce-motion setting, because the beam was not moving on students' computers, most likely because their reduce-motion setting is on (not checked on a student device). A student turns motion off with Reduced motion in the app's Settings. The Slope Laser page (`slope-laser.html`) still respects `prefers-reduced-motion`. Don't undo this without asking Dr. Cole.
 - Canvas elements get `role="img"` and a descriptive `aria-label`.
 
 Where a goal is not met, the handoff says so plainly. That text becomes the page's

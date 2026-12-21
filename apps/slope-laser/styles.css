@@ -1174,8 +1174,8 @@ html.large .toggle input { width: 1.75rem; height: 1.75rem; flex: none; }
 html.large .banner { padding: 10px 16px 12px; }
 
 /* ============================================================================
-   REDUCED MOTION  —  from Settings, which starts from the system's preference.
-   The class is set by script, so a student can also switch motion back on.
+   REDUCED MOTION  —  from Settings only. Off by default, whatever the device's
+   reduce-motion setting; the class is set by script when a student turns it on.
    ========================================================================== */
 html.reduced *, html.reduced *::before, html.reduced *::after {
   animation: none !important;
