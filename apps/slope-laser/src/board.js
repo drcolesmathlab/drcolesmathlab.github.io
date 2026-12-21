@@ -20,6 +20,11 @@
   /* One colour per leg, shared with the leg tabs so a beam and its formula match.
      Colour is never the only signal: legs are also numbered and named. */
   var LEG_COLORS = ['#00d4ff', '#ffcc00', '#c77dff', '#ff9500'];
+  /* The rise (up and down) and the run (across) each have a colour of their own wherever
+     they are drawn, so the two are never the same colour (asked for on 2026-12-21).
+     Pink and lime differ in lightness and on the blue-yellow axis, so they stay apart
+     for the common kinds of colour blindness; the names "Rise" and "Run" are there too. */
+  var RISE_COLOR = '#ff6ec7', RUN_COLOR = '#b6f23a';
   var CONFETTI = ['#00d4ff', '#00ff7f', '#ffcc00', '#ff3355', '#bb55ff', '#ff9500', '#ffffff'];
   var SANS = "Nunito, 'Avenir Next', 'Segoe UI', sans-serif";
   var MONO = "'Space Mono', 'SF Mono', Consolas, monospace";
@@ -635,7 +640,7 @@
     function placer(color) {
       var taken = S.labels.map(function (l) { return l.rect; }), r = nodeR();
       S.puzzle.nodes.forEach(function (n) { taken.push({ x: sx(n.x) - r, y: sy(n.y) - r, w: r * 2, h: r * 2 }); });
-      return function (text, spots, title) {
+      return function (text, spots, title, col) {
         var box = tagBox(text, title), w = box.w, h = box.h, pick = null, least = Infinity;
         var at = function (sp) { return { x: clamp(sp[0], w / 2 + 3, S.size - w / 2 - 3) - w / 2, y: clamp(sp[1], h / 2 + 3, S.size - h / 2 - 3) - h / 2, w: w, h: h }; };
         // The first spot that is free; failing that (near the edge of the grid), the one
@@ -650,7 +655,7 @@
           if (cover < least) { least = cover; pick = rect; }
         });
         taken.push(pick);
-        drawTag(text, pick.x + w / 2, pick.y + h / 2, color, title);
+        drawTag(text, pick.x + w / 2, pick.y + h / 2, col || color, title);
       };
     }
 
@@ -672,17 +677,22 @@
         ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = 0.45; ctx.lineWidth = 1.5; ctx.setLineDash([3, 6]);
         line(ax, ay, bx, by);
       }
-      ctx.strokeStyle = color; ctx.lineWidth = tool ? 3.5 : 2.5; ctx.setLineDash(tool ? [] : [7, 5]); ctx.globalAlpha = 0.95;
+      ctx.lineWidth = tool ? 3.5 : 2.5; ctx.setLineDash(tool ? [] : [7, 5]); ctx.globalAlpha = 0.95;
       ctx.lineCap = 'round';
+      ctx.strokeStyle = RUN_COLOR;
       if (dx !== 0) line(ax, cy, bx, cy);
+      ctx.strokeStyle = RISE_COLOR;
       if (dy !== 0) line(cx, ay, cx, by);
       ctx.setLineDash([]);
       if (tool) {                            // one mark per unit
         var t = clamp(S.scale * 0.16, 3, 6);
         ctx.lineWidth = 2;
+        ctx.strokeStyle = RUN_COLOR;
         for (k = 1; k < Math.abs(dx); k++) line(sx(wax + k * sign(dx)), cy - t, sx(wax + k * sign(dx)), cy + t);
+        ctx.strokeStyle = RISE_COLOR;
         for (k = 1; k < Math.abs(dy); k++) line(cx - t, sy(way + k * sign(dy)), cx + t, sy(way + k * sign(dy)));
       }
+      ctx.strokeStyle = '#ffffff';
       if (dx !== 0 && dy !== 0) {            // the right-angle mark
         var q = clamp(S.scale * 0.28, 5, 10);
         var ux = (dx > 0) === first ? 1 : -1, uy = (dy > 0) === first ? 1 : -1;   // from the corner, into the triangle
@@ -713,17 +723,17 @@
         var clear = Math.abs(by - ay) / 2 < r + riseH / 2 ? r + fs * 0.5 : fs * 0.7;
         var out = (dy >= 0 ? -1 : 1) * (runH / 2 + fs * 0.5), midY = (ay + by) / 2;
         var under = r + riseH / 2 + fs * 0.55;                // a rise of 0 can also sit under or over its point
-        if (riseText) place(riseText, [[ax + side * (half + clear), midY]].concat(dy === 0 ? [[ax, ay + under], [ax, ay - under]] : [], [[ax - side * (half + clear), midY]]), riseTitle);
+        if (riseText) place(riseText, [[ax + side * (half + clear), midY]].concat(dy === 0 ? [[ax, ay + under], [ax, ay - under]] : [], [[ax - side * (half + clear), midY]]), riseTitle, RISE_COLOR);
         if (runText) {
           var runHalf = tagBox(runText, runTitle).w / 2;
           var back = ax - sign(dx || 1) * (runHalf - fs);                                      // out past the corner
           place(runText, [[(ax + bx) / 2, by + out], [ax + (bx - ax) * 0.3, by + out], [(ax + bx) / 2, by - out], [ax + (bx - ax) * 0.3, by - out],
-            [back, by + out], [back, by - out], [bx - (runHalf + r + 5), by], [bx + runHalf + r + 5, by]], runTitle);                          // or beside its end
+            [back, by + out], [back, by - out], [bx - (runHalf + r + 5), by], [bx + runHalf + r + 5, by]], runTitle, RUN_COLOR);                          // or beside its end
         }
         return;
       }
-      if (runText) drawTag(runText, (ax + bx) / 2, ay + (dy >= 0 ? gap : -gap), color);
-      if (riseText) drawTag(riseText, bx + (dx >= 0 ? 1 : -1) * (opt.text ? half + fs * 0.7 : gap + fs * 1.6), (ay + by) / 2, color);
+      if (runText) drawTag(runText, (ax + bx) / 2, ay + (dy >= 0 ? gap : -gap), RUN_COLOR);
+      if (riseText) drawTag(riseText, bx + (dx >= 0 ? 1 : -1) * (opt.text ? half + fs * 0.7 : gap + fs * 1.6), (ay + by) / 2, RISE_COLOR);
     }
 
     /* Level 0: where the laser is pointed, built the way it is set. The rise first,
@@ -747,6 +757,7 @@
         ctx.setLineDash([]);
         if (a[a.step] === null && !S.aimDrag) {              // nothing dragged yet: two arrowheads
           ctx.globalAlpha = 0.95; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          ctx.strokeStyle = up ? RISE_COLOR : RUN_COLOR;
           [-1, 1].forEach(function (d) {
             var tip = far + bob;
             ctx.beginPath();
@@ -806,19 +817,19 @@
       var rise = v.rise === null ? 0 : v.rise, run = v.run === null ? 0 : v.run;
       var ax = sx(A.x), ay = sy(A.y), ty = sy(A.y + rise), tx = sx(A.x + run);
       var fs = fontPx(), r = nodeR(), place = placer(color);
-      if (v.rise !== null && rise !== 0) arrow(ax, ay, ax, ty, color);
-      if (v.run !== null && run !== 0) arrow(ax, ty, tx, ty, color);
+      if (v.rise !== null && rise !== 0) arrow(ax, ay, ax, ty, RISE_COLOR);
+      if (v.run !== null && run !== 0) arrow(ax, ty, tx, ty, RUN_COLOR);
       if (v.rise !== null) {                 // at the tip, past it; or beside it where that is taken
         var rt = 'Rise ' + P.fmtNum(rise), rb = tagBox(rt), up = rise >= 0 ? -1 : 1;
         var off = rise === 0 ? r + rb.h / 2 + 4 : rb.h / 2 + fs * 0.45, away = run > 0 ? -1 : run < 0 ? 1 : (ax > S.size / 2 ? -1 : 1);
         place(rt, [[ax, ty + up * off], [ax + away * (rb.w / 2 + fs * 0.6), ty + up * rb.h * 0.2], [ax - away * (rb.w / 2 + fs * 0.6), ty + up * rb.h * 0.2], [ax, ty + up * (off + r)],
-          [ax + away * (rb.w / 2 + fs * 0.6), ty - up * rb.h * 1.2], [ax - away * (rb.w / 2 + fs * 0.6), ty - up * rb.h * 1.2]]);   // or a little back from the tip
+          [ax + away * (rb.w / 2 + fs * 0.6), ty - up * rb.h * 1.2], [ax - away * (rb.w / 2 + fs * 0.6), ty - up * rb.h * 1.2]], '', RISE_COLOR);   // or a little back from the tip
       }
       if (v.run !== null) {
         var nt = 'Run ' + P.fmtNum(run), nb = tagBox(nt), dir = run >= 0 ? 1 : -1, vert = rise >= 0 ? -1 : 1;
         var past = nb.w / 2 + fs * 0.6;
         place(nt, [[tx + dir * past, ty], [tx + dir * (past + r), ty], [tx, ty + vert * (r + nb.h / 2 + 4)], [tx, ty - vert * (r + nb.h / 2 + 4)],
-          [(ax + tx) / 2, ty + vert * (nb.h / 2 + fs * 0.5)], [(ax + tx) / 2, ty - vert * (nb.h / 2 + fs * 0.5)]]);
+          [(ax + tx) / 2, ty + vert * (nb.h / 2 + fs * 0.5)], [(ax + tx) / 2, ty - vert * (nb.h / 2 + fs * 0.5)]], '', RUN_COLOR);
       }
     }
 

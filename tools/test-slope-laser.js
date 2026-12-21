@@ -545,6 +545,8 @@ surfaces.forEach((bg) => pairs.push(['--line-strong', bg, 3]));
 pairs.push(['--on-brand', '--brand', 4.5], ['--on-brand', '--good', 4.5]);
 // Literal colours used outside the tokens: hover and state surfaces, canvas text, leg colours.
 const literal = [
+  ['#ff6ec7', '#050610', 4.5, 'the rise colour on a grid tag'], ['#b6f23a', '#050610', 4.5, 'the run colour on a grid tag'],
+  ['#ff6ec7', '#101331', 3, 'the rise line on the grid'], ['#b6f23a', '#101331', 3, 'the run line on the grid'],
   ['#ffffff', '#1d1c3a', 4.5, 'button hover'], ['#a2aacb', '#1d1c3a', 4.5, 'faint text on hover'],
   ['#ffffff', '#231d05', 4.5, 'a marked box'], ['#ffcc00', '#231d05', 3, 'a marked box border'],
   ['#eef2ff', '#071a13', 4.5, 'a locked box'], ['#2f7d5b', '#0c0b1d', 3, 'a locked box border'],
