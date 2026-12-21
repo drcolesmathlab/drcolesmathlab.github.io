@@ -282,6 +282,7 @@ const ROUNDS = 4000;
 P.LEVELS.forEach((L) => {
   const rng = rngFrom(1000 + L.id);
   let zero = 0, undef = 0, negCoord = 0, negSlope = 0, bad = 0, fallback = 0;
+  const quads = [0, 0, 0, 0];   // puzzles with a point in Quadrant I, II, III, IV
   const fb = JSON.stringify(P.FALLBACK[L.id]);
   for (let r = 0; r < ROUNDS; r++) {
     const pz = P.generate(L.id, rng);
@@ -290,6 +291,7 @@ P.LEVELS.forEach((L) => {
     if (JSON.stringify(pz.nodes.map((n) => [n.x, n.y])) === fb) fallback++;
     if (pz.nodes.length !== L.mirrors + 2 || pz.legs.length !== L.mirrors + 1) bad++;
     if (pz.nodes.some((n) => n.x < 0 || n.y < 0)) negCoord++;
+    [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([qx, qy], k) => { if (pz.nodes.some((n) => n.x * qx > 0 && n.y * qy > 0)) quads[k]++; });
 
     // Right answers land exactly, in every accepted form; the plan ends on the target.
     const right = pz.legs.map((leg) => {
@@ -338,8 +340,11 @@ P.LEVELS.forEach((L) => {
   ok(zero > ROUNDS * 0.1 && zero < ROUNDS * 0.22, `level ${L.id}: horizontal legs in ${zero} of ${ROUNDS} puzzles (want about 16%)`);
   ok(undef > ROUNDS * 0.1 && undef < ROUNDS * 0.22, `level ${L.id}: vertical legs in ${undef} of ${ROUNDS} puzzles (want about 16%)`);
   ok(negSlope > legs * 0.25, `level ${L.id}: negative slopes on ${negSlope} of ${legs} legs`);
-  if (L.min >= 0) ok(negCoord === 0, `level ${L.id}: no negative coordinates`);
-  else ok(negCoord > ROUNDS * 0.95, `level ${L.id}: negative coordinates in ${negCoord} of ${ROUNDS} puzzles`);
+  // Every level has all four quadrants (asked for on 2026-12-21). With only two points
+  // (Level 0) about 1 puzzle in 13 lands wholly in Quadrant I by chance.
+  ok(L.min < 0 && L.max > 0, `level ${L.id}: the grid has all four quadrants`);
+  ok(negCoord > ROUNDS * (L.mirrors === 0 ? 0.85 : 0.95), `level ${L.id}: negative coordinates in ${negCoord} of ${ROUNDS} puzzles`);
+  ok(quads.every((q) => q > ROUNDS * 0.2), `level ${L.id}: a point in each quadrant, I to IV: ${quads.join(', ')} of ${ROUNDS} puzzles`);
   console.log(`  level ${L.id}: ${ROUNDS} puzzles — slope 0 in ${(zero / ROUNDS * 100).toFixed(1)}%, undefined in ${(undef / ROUNDS * 100).toFixed(1)}%, ` +
     `negative slope on ${(negSlope / legs * 100).toFixed(0)}% of legs, fallback ${fallback}`);
 });
@@ -398,9 +403,12 @@ eq(P.aimVector({ dx: 4, dy: 0 }, P.parseSlope('undefined')), { x: 0, y: 1 }, 'ho
   ok(!through[0].clear && through[0].by === 'node' && through[0].node === 2, 'a leg that passes through another point of the path is blocked by it');
 }
 
+// These search tests are worked on a 0-to-10 grid of their own (the stages are -8 to 8).
+const GRID10 = Object.assign({}, P.stage(2), { min: 0, max: 10 });
+
 // Fewest mirrors, worked out by search.
 {
-  const L = P.stage(2), w = [P.wall('v', 5.5, 0, 5)];
+  const L = GRID10, w = [P.wall('v', 5.5, 0, 5)];
   eq(P.reach(L, [], { x: 1, y: 2 }, { x: 9, y: 3 }, 3, false).legs, 1, 'no wall: one leg');
   eq(P.reach(L, w, { x: 1, y: 2 }, { x: 9, y: 3 }, 1, false).legs, Infinity, 'one wall: no straight shot');
   eq(P.reach(L, w, { x: 1, y: 2 }, { x: 9, y: 3 }, 3, false).legs, 2, 'one wall: one mirror does it');
@@ -410,17 +418,17 @@ eq(P.aimVector({ dx: 4, dy: 0 }, P.parseSlope('undefined')), { x: 0, y: 1 }, 'ho
 
 // A beam that meets a wall stops there.
 {
-  const pz = P.fallbackB(P.stage(2));    // laser (1, 2), target (9, 3), wall between x = 5 and 6 from y = 0 to 5
-  P.setMirrors(pz, [{ x: 4, y: 8 }]);
+  const pz = P.fallbackB(P.stage(2));    // laser (-4, -3), target (4, -2), wall between x = 0 and 1 from y = -8 to 0
+  P.setMirrors(pz, [{ x: -1, y: 3 }]);
   ok(pz.ready && pz.nodes.length === 3 && pz.legs.length === 2 && pz.nodes[1].name === 'Mirror A', 'setMirrors rebuilds the path');
   let steps = P.shotPlan(pz, [{ slope: '2' }, { slope: '-1' }], 0.7);
   eq(steps.map((x) => x.outcome), ['hit', 'hit'], 'the right slopes get round the wall');
   steps = P.shotPlan(pz, [{ slope: '2' }, { slope: '-3' }], 0.7);
   eq(steps.map((x) => x.outcome), ['hit', 'wall'], 'a wrong slope that meets the wall');
-  ok(Math.abs(steps[1].end.x - 5.34) < 1e-6 && Math.abs(steps[1].end.y - 3.98) < 1e-6, 'the beam ends on the face of the wall');
+  ok(Math.abs(steps[1].end.x - 0.34) < 1e-6 && Math.abs(steps[1].end.y + 1.02) < 1e-6, 'the beam ends on the face of the wall');
   steps = P.shotPlan(pz, [{ slope: '2' }, { slope: '1' }], 0.7);
   eq(steps.map((x) => x.outcome), ['hit', 'miss'], 'a wrong slope that misses the wall leaves the board as before');
-  P.setMirrors(pz, [{ x: 7, y: 1 }]);
+  P.setMirrors(pz, [{ x: 2, y: -4 }]);
   steps = P.shotPlan(pz, [{ slope: '-1/6' }, { slope: '1' }], 0.7);
   ok(steps.length === 1 && steps[0].outcome === 'wall' && steps[0].aimed, 'the right slope along a cut leg still stops at the wall');
 }
@@ -439,7 +447,7 @@ eq(P.aimVector({ dx: 4, dy: 0 }, P.parseSlope('undefined')), { x: 0, y: 1 }, 'ho
     go(a, m, 0);
     return ways;
   };
-  const L2 = P.stage(2), w2 = [P.wall('v', 5.5, 0, 5)], a2 = { x: 1, y: 2 }, b2 = { x: 9, y: 3 };
+  const L2 = GRID10, w2 = [P.wall('v', 5.5, 0, 5)], a2 = { x: 1, y: 2 }, b2 = { x: 9, y: 3 };
   ok(P.layouts(L2, P.sightMap(L2, []), a2, b2, 1).fewer, 'layouts: with no wall, one mirror is one too many');
   eq(P.layouts(L2, P.sightMap(L2, w2), a2, b2, 1).ways, brute(L2, w2, a2, b2, 1), 'layouts: one mirror round one wall, counted two ways');
   const win = [P.wall('v', 4.5, 0, 3), P.wall('v', 4.5, 5, 10)], a3 = { x: 1, y: 9 }, b3 = { x: 8, y: 0 };
@@ -537,6 +545,11 @@ surfaces.forEach((bg) => pairs.push(['--line-strong', bg, 3]));
 pairs.push(['--on-brand', '--brand', 4.5], ['--on-brand', '--good', 4.5]);
 // Literal colours used outside the tokens: hover and state surfaces, canvas text, leg colours.
 const literal = [
+  ['#ff6ec7', '#050610', 4.5, 'the rise colour on a grid tag'], ['#b6f23a', '#050610', 4.5, 'the run colour on a grid tag'],
+  ['#ff6ec7', '#101331', 3, 'the rise line on the grid'], ['#b6f23a', '#101331', 3, 'the run line on the grid'],
+  ['#ff6ec7', '#0c0b1d', 4.5, 'the rise colour in the formula'], ['#b6f23a', '#0c0b1d', 4.5, 'the run colour in the formula'],
+  ['#ff6ec7', '#141328', 4.5, 'the Rise step button'], ['#b6f23a', '#141328', 4.5, 'the Run step button'],
+  ['#04202b', '#ff6ec7', 4.5, 'the Rise step number, lit'], ['#04202b', '#b6f23a', 4.5, 'the Run step number, lit'],
   ['#ffffff', '#1d1c3a', 4.5, 'button hover'], ['#a2aacb', '#1d1c3a', 4.5, 'faint text on hover'],
   ['#ffffff', '#231d05', 4.5, 'a marked box'], ['#ffcc00', '#231d05', 3, 'a marked box border'],
   ['#eef2ff', '#071a13', 4.5, 'a locked box'], ['#2f7d5b', '#0c0b1d', 3, 'a locked box border'],

@@ -627,7 +627,9 @@
     host.setAttribute('role', 'img');
     var say = 'equals ' + sayNum(at.rise) + ' over ' + sayNum(at.run);
     host.appendChild(el('span', 'f-eq', '='));
-    host.appendChild(fracEl(P.fmtNum(at.rise), P.fmtNum(at.run), sayNum(at.rise) + ' over ' + sayNum(at.run)));
+    var rr = fracEl(P.fmtNum(at.rise), P.fmtNum(at.run), sayNum(at.rise) + ' over ' + sayNum(at.run));
+    rr.classList.add('rise-run');                // coloured as the rise and the run (styles.css)
+    host.appendChild(rr);
     var sl = at.slope;
     if (sl.undef) {
       host.appendChild(el('span', 'f-eq', '='));

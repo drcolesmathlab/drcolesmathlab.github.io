@@ -22,10 +22,12 @@
      mirrors, and nothing to type. The student points the laser with two drags on the grid,
      the rise and then the run, and the game fills in the formula from the point aimed at. Its id is -1 because 0 was
      taken by Measure, and saved scores are kept by id. */
+  /* Every level's grid has all four quadrants, -8 to 8 on both axes (asked for on
+     2026-12-21; Level 0, Measure and Level 1 were Quadrant I, 0 to 10, before that). */
   var LEVELS = [
-    { id: -1, aim: true, mirrors: 0, min: 0, max: 10, label: 'Level 0', detail: 'Point the laser', range: 'Quadrant I' },
-    { id: 0, measure: true, mirrors: 1, min: 0, max: 10, label: 'Measure', detail: 'Rise and run', range: 'Quadrant I' },
-    { id: 1, mirrors: 1, min: 0, max: 10, label: 'Level 1', detail: '1 mirror', range: 'Quadrant I' },
+    { id: -1, aim: true, mirrors: 0, min: -8, max: 8, label: 'Level 0', detail: 'Point the laser', range: 'All four quadrants' },
+    { id: 0, measure: true, mirrors: 1, min: -8, max: 8, label: 'Measure', detail: 'Rise and run', range: 'All four quadrants' },
+    { id: 1, mirrors: 1, min: -8, max: 8, label: 'Level 1', detail: '1 mirror', range: 'All four quadrants' },
     { id: 2, mirrors: 2, min: -8, max: 8, label: 'Level 2', detail: '2 mirrors', range: 'All four quadrants' },
     { id: 3, mirrors: 3, min: -8, max: 8, label: 'Level 3', detail: '3 mirrors', range: 'All four quadrants' }
   ];
@@ -38,9 +40,9 @@
   /* A known-good puzzle per level, used only if random generation fails 900 times in
      a row (it does not in practice; the test generates thousands). */
   var FALLBACK = {
-    '-1': [[2, 2], [8, 6]],
-    0: [[1, 2], [4, 8], [9, 3]],
-    1: [[1, 2], [4, 8], [9, 3]],
+    '-1': [[-3, -2], [3, 2]],
+    0: [[-4, -3], [-1, 3], [4, -2]],
+    1: [[-4, -3], [-1, 3], [4, -2]],
     2: [[-6, -5], [-2, 3], [5, 6], [7, -4]],
     3: [[-7, 4], [-3, -4], [1, 1], [6, -2], [4, 6]]
   };
@@ -598,9 +600,9 @@
    */
   var STAGES = [
     // Stage 0, first in the run: a straight shot whose rise and run are measured on the grid.
-    { id: 0, measure: true, mirrors: 0, min: 0, max: 10, label: 'Measure', detail: 'Rise and run', range: 'Quadrant I' },
-    { id: 1, mirrors: 0, min: 0, max: 10, label: 'Stage 1', detail: 'Straight shot', range: 'Quadrant I' },
-    { id: 2, mirrors: 1, min: 0, max: 10, label: 'Stage 2', detail: '1 mirror', range: 'Quadrant I' },
+    { id: 0, measure: true, mirrors: 0, min: -8, max: 8, label: 'Measure', detail: 'Rise and run', range: 'All four quadrants' },
+    { id: 1, mirrors: 0, min: -8, max: 8, label: 'Stage 1', detail: 'Straight shot', range: 'All four quadrants' },
+    { id: 2, mirrors: 1, min: -8, max: 8, label: 'Stage 2', detail: '1 mirror', range: 'All four quadrants' },
     { id: 3, mirrors: 2, min: -8, max: 8, label: 'Stage 3', detail: '2 mirrors', range: 'All four quadrants' },
     { id: 4, mirrors: 3, min: -8, max: 8, label: 'Stage 4', detail: '3 mirrors', range: 'All four quadrants' }
   ];
@@ -620,9 +622,9 @@
 
   /* Known-good puzzles, used only if generation fails (the tests check it does not). */
   var FALLBACK_B = {
-    0: { path: [[2, 2], [8, 6]], walls: [] },
-    1: { path: [[2, 2], [8, 6]], walls: [] },
-    2: { path: [[1, 2], [4, 8], [9, 3]], walls: [['v', 5.5, 0, 5]] },
+    0: { path: [[-3, -2], [3, 2]], walls: [] },
+    1: { path: [[-3, -2], [3, 2]], walls: [] },
+    2: { path: [[-4, -3], [-1, 3], [4, -2]], walls: [['v', 0.5, -8, 0]] },
     3: { path: [[-2, 4], [0, 7], [4, -8], [6, 2]], walls: [['v', 0.5, -8, 4], ['v', 3.5, -5, 8]] },
     4: { path: [[7, -3], [1, -8], [-3, 8], [-6, -8], [-8, 2]], walls: [['v', -5.5, -3, 8], ['v', -2.5, -8, 5], ['v', 1.5, -6, 8]] }
   };
