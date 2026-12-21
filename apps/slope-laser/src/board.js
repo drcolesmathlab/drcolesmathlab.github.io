@@ -605,7 +605,7 @@
     }
 
     /* A small dark tag on the grid: a line of numbers, and over it, when there is one, a
-       title ("Rise" over "7 − 2 = 5"). tagBox is its size; drawTag draws it centred on
+       title ("Rise" over "(7) − (2) = 5"). tagBox is its size; drawTag draws it centred on
        (x, y), kept on the board. */
     function tagBox(text, title) {
       var fs = fontPx();
@@ -636,13 +636,19 @@
       var taken = S.labels.map(function (l) { return l.rect; }), r = nodeR();
       S.puzzle.nodes.forEach(function (n) { taken.push({ x: sx(n.x) - r, y: sy(n.y) - r, w: r * 2, h: r * 2 }); });
       return function (text, spots, title) {
-        var box = tagBox(text, title), w = box.w, h = box.h, pick = null;
+        var box = tagBox(text, title), w = box.w, h = box.h, pick = null, least = Infinity;
         var at = function (sp) { return { x: clamp(sp[0], w / 2 + 3, S.size - w / 2 - 3) - w / 2, y: clamp(sp[1], h / 2 + 3, S.size - h / 2 - 3) - h / 2, w: w, h: h }; };
+        // The first spot that is free; failing that (near the edge of the grid), the one
+        // that covers the least of what is already there.
         spots.forEach(function (sp) {
-          var rect = at(sp);
-          if (!pick && !taken.some(function (t) { return rectsOverlap(rect, t); })) pick = rect;
+          if (least === 0) return;
+          var rect = at(sp), cover = 0;
+          taken.forEach(function (t) {
+            cover += Math.max(0, Math.min(rect.x + rect.w, t.x + t.w) - Math.max(rect.x, t.x)) *
+                     Math.max(0, Math.min(rect.y + rect.h, t.y + t.h) - Math.max(rect.y, t.y));
+          });
+          if (cover < least) { least = cover; pick = rect; }
         });
-        if (!pick) pick = at(spots[0]);
         taken.push(pick);
         drawTag(text, pick.x + w / 2, pick.y + h / 2, color, title);
       };
@@ -695,7 +701,7 @@
       var runText = opt.text ? opt.text.run : 'run ' + P.fmtNum(dx);
       var riseText = opt.text ? opt.text.rise : 'rise ' + P.fmtNum(dy);
       if (tool && !opt.text && dx === 0 && dy === 0) return;
-      // Level 0's differences are named on the grid: "Rise" over "7 − 2 = 5", "Run" over its own.
+      // Level 0's differences are named on the grid: "Rise" over "(7) − (2) = 5", "Run" over its own.
       var riseTitle = opt.text ? 'Rise' : '', runTitle = opt.text ? 'Run' : '';
       var half = riseText ? tagBox(riseText, riseTitle).w / 2 : 0;
       if (first) {
@@ -721,7 +727,7 @@
     }
 
     /* Level 0: where the laser is pointed, built the way it is set. The rise first,
-       straight up or down from the laser, with the subtraction that makes it ("7 − 2 = 5").
+       straight up or down from the laser, with the subtraction that makes it ("(7) − (2) = 5").
        Then the run, across from the top of the rise. Once there is a run, a faint line
        from the laser through the point aimed at, on to the edge of the board. The step
        that is waiting for a drag shows which way to drag. */
@@ -764,11 +770,13 @@
       drawRiseRun(L.x, L.y, L.x + run, L.y + rise, color, true, {
         riseFirst: true, endOnly: true, noLine: true,
         text: {
-          rise: P.fmtNum(L.y + rise) + ' \u2212 ' + P.fmtNum(L.y) + ' = ' + P.fmtNum(rise),
-          run: a.run === null ? '' : P.fmtNum(L.x + run) + ' \u2212 ' + P.fmtNum(L.x) + ' = ' + P.fmtNum(run)
+          rise: diff(L.y + rise, L.y) + ' = ' + P.fmtNum(rise),
+          run: a.run === null ? '' : diff(L.x + run, L.x) + ' = ' + P.fmtNum(run)
         }
       });
     }
+    /* (a) − (b), each value in its own parentheses, as in the slope formula. */
+    function diff(a, b) { return '(' + P.fmtNum(a) + ') \u2212 (' + P.fmtNum(b) + ')'; }
     function sign(n) { return n > 0 ? 1 : n < 0 ? -1 : 0; }
 
     /* Level 1 (Dr. Cole, 2026-12-21): what the student has typed so far, shown on the grid
