@@ -9,7 +9,7 @@
    Scope note: a worker's maximum scope is its own directory, so this one can only
    ever control /apps/tiger-trail/. It cannot cache or shadow the rest of the site. */
 /* CACHE NAME:START */
-const CACHE = 'tiger-trail-a7fdf238de';
+const CACHE = 'tiger-trail-ab3b0acd64';
 /* CACHE NAME:END */
 
 const ASSETS = [
