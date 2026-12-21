@@ -571,8 +571,7 @@ Then, manually:
   phone that means: "undefined" becomes a key on the number pad, and the feedback for a
   miss lies over the pad with a Hide button. It holds from a 390 by 664 phone screen up. It
   does not hold on a 375 by 548 screen (an iPhone SE with Safari's bars: the grid stays at
-  200 px and the page scrolls about 80 px), inside the site's frame at phone width (the
-  frame is too short, so the page sends phones to "Open full screen"), or with large text
+  200 px and the page scrolls about 80 px), or with large text
   on a phone, where 18 point type cannot share the screen with a grid. When changing the
   layout, add nothing above or below the grid without checking a phone.
 - **Slope Laser's top bar is one row with a menu** (asked for on 2026-12-21, to keep all
