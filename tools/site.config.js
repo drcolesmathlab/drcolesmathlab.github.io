@@ -635,6 +635,9 @@ module.exports = {
       // Measure level and the one-screen layout, 2026-12-19, same browser: axe on five
       // Measure screens; dragging, tapping and typing a measurement; and 208 screens
       // measured for anything below the bottom edge (it fits except at 375x548).
+      // The menu and one-screen large text, 2026-12-21, same browser: the menu opened,
+      // used by mouse and by keyboard and checked with axe at five sizes in both text
+      // sizes; 286 screens measured at each text size (eleven sizes, both versions).
       a11y: {
         keyboard: 'full',
         liveRegion: true,
@@ -659,12 +662,16 @@ module.exports = {
           'in, and each measurement is announced in words. The slope is then typed, as in ' +
           'the other levels. On a phone the feedback for a ' +
           'miss lies over the number pad until Hide or a box is tapped, and the leg tab ' +
-          'brings it back. A ' +
-          'Large text switch on the first screen, and in Settings, makes every word and ' +
+          'brings it back. The level buttons, Large text, How to play and Settings are ' +
+          'in one menu, opened by the Menu button in the top right corner: it is a dialog ' +
+          'that takes focus, closes with Escape and hands focus back to its button. A ' +
+          'Large text switch, the first item in that menu, and in Settings, makes every word and ' +
           'number at least 18 point (24 px), on the grid as well, and is remembered. Sizes ' +
           'follow the text size set on the device, so a larger setting there makes them ' +
           'larger again. With large text on, the tags on the grid show names only and the ' +
-          'coordinates are listed under the grid, and on a phone a four-quadrant grid ' +
+          'card gives the coordinates of the leg being worked on, the labels of the four ' +
+          'formula boxes are shown inside the boxes until a number is typed (each box ' +
+          'keeps its spoken name), and on a phone a four-quadrant grid ' +
           'numbers every fourth line. The ' +
           'gaps: the grid is a canvas, so a screen reader gets the points and the result ' +
           'of each shot in words but cannot explore the picture itself, which is where ' +
@@ -673,8 +680,9 @@ module.exports = {
           'them. And it has been checked with automated tests (axe) and a keyboard-only ' +
           'round in one browser, not yet with a real screen reader. Large text has been ' +
           'measured and looked at in that one browser, not yet tried by a student with ' +
-          'low vision, with a screen magnifier, or on a real phone. With large text on, ' +
-          'a round does not fit on one screen and the page scrolls.',
+          'low vision, with a screen magnifier, or on a real device. With large text on, ' +
+          'a round fits on one screen on a laptop, a tablet and a classroom board; on a ' +
+          'phone it does not, and the page scrolls.',
       },
 
       og: {

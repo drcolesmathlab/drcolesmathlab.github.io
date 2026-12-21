@@ -21,20 +21,11 @@
       <h1>Slope Laser</h1>
       <span class="mode-tag" data-only="b">Version B</span>
     </div>
-    <div class="levels" id="levelBtns" role="group" aria-label="Level">
-      <button type="button" class="lvl" data-level="0" aria-pressed="false"><span class="lvl-n">Measure</span><span class="lvl-d">Rise and run</span></button>
-      <button type="button" class="lvl" data-level="1" aria-pressed="false"><span class="lvl-n">Level 1</span><span class="lvl-d">1 mirror</span></button>
-      <button type="button" class="lvl" data-level="2" aria-pressed="false"><span class="lvl-n">Level 2</span><span class="lvl-d">2 mirrors</span></button>
-      <button type="button" class="lvl" data-level="3" aria-pressed="false"><span class="lvl-n">Level 3</span><span class="lvl-d">3 mirrors</span></button>
-    </div>
-    <!-- Large text: every word and number at least 18 point, on the grid as well. On the
-         start screen, not buried in Settings, for the student who needs it to read Settings. -->
-    <!-- A phone has no room for the row of level buttons: there the same choice is this
-         one menu, which the script fills in and keeps in step with the buttons. -->
-    <select class="lvl-select" id="levelSelect" aria-label="Level"></select>
-    <button type="button" class="btn large-btn" id="largeBtn" aria-pressed="false"><span class="large-aa" aria-hidden="true">A<b>A</b></span> <span class="btn-txt">Large text</span></button>
-    <button type="button" class="btn" id="howBtn" aria-haspopup="dialog"><span class="btn-ico" aria-hidden="true">?</span><span class="btn-txt">How to play</span></button>
-    <button type="button" class="btn" id="settingsBtn" aria-haspopup="dialog"><span class="btn-ico" aria-hidden="true">&#9881;&#xFE0E;</span><span class="btn-txt">Settings</span></button>
+    <!-- The level being played, and one button for everything else. The level buttons,
+         Large text, How to play and Settings are all in the menu it opens (asked for on
+         2026-12-21), so the top of the screen is one short row on every device. -->
+    <p class="now" id="levelNow"><span class="sr-only">Playing: </span><span id="levelNowText"></span></p>
+    <button type="button" class="btn menu-btn" id="menuBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="menuDlg"><span class="menu-ico" aria-hidden="true"><i></i><i></i><i></i></span><span class="menu-txt">Menu</span></button>
   </header>
 
   <main id="main" tabindex="-1">
@@ -130,21 +121,21 @@
                 <span class="frac-row top">
                   <span class="cell"><span class="cell-l" aria-hidden="true">y<sub>2</sub></span>
                     <span class="sub-in"><span class="paren" aria-hidden="true">(</span><input class="box" id="inY2" data-field="y2" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
-                           spellcheck="false" maxlength="3" aria-label="y 2, top left box"><span class="paren" aria-hidden="true">)</span></span></span>
+                           spellcheck="false" maxlength="3" placeholder=" " aria-label="y 2, top left box"><span class="in-l" aria-hidden="true"><span>y<sub>2</sub></span></span><span class="paren" aria-hidden="true">)</span></span></span>
                   <span class="f-op" aria-hidden="true">&minus;</span>
                   <span class="cell"><span class="cell-l" aria-hidden="true">y<sub>1</sub></span>
                     <span class="sub-in"><span class="paren" aria-hidden="true">(</span><input class="box" id="inY1" data-field="y1" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
-                           spellcheck="false" maxlength="3" aria-label="y 1, top right box"><span class="paren" aria-hidden="true">)</span></span></span>
+                           spellcheck="false" maxlength="3" placeholder=" " aria-label="y 1, top right box"><span class="in-l" aria-hidden="true"><span>y<sub>1</sub></span></span><span class="paren" aria-hidden="true">)</span></span></span>
                 </span>
                 <span class="frac-bar" aria-hidden="true"></span>
                 <span class="frac-row bottom">
                   <span class="cell">
                     <span class="sub-in"><span class="paren" aria-hidden="true">(</span><input class="box" id="inX2" data-field="x2" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
-                           spellcheck="false" maxlength="3" aria-label="x 2, bottom left box"><span class="paren" aria-hidden="true">)</span></span><span class="cell-l" aria-hidden="true">x<sub>2</sub></span></span>
+                           spellcheck="false" maxlength="3" placeholder=" " aria-label="x 2, bottom left box"><span class="in-l" aria-hidden="true"><span>x<sub>2</sub></span></span><span class="paren" aria-hidden="true">)</span></span><span class="cell-l" aria-hidden="true">x<sub>2</sub></span></span>
                   <span class="f-op" aria-hidden="true">&minus;</span>
                   <span class="cell">
                     <span class="sub-in"><span class="paren" aria-hidden="true">(</span><input class="box" id="inX1" data-field="x1" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
-                           spellcheck="false" maxlength="3" aria-label="x 1, bottom right box"><span class="paren" aria-hidden="true">)</span></span><span class="cell-l" aria-hidden="true">x<sub>1</sub></span></span>
+                           spellcheck="false" maxlength="3" placeholder=" " aria-label="x 1, bottom right box"><span class="in-l" aria-hidden="true"><span>x<sub>1</sub></span></span><span class="paren" aria-hidden="true">)</span></span><span class="cell-l" aria-hidden="true">x<sub>1</sub></span></span>
                 </span>
               </span>
             </span>
@@ -200,7 +191,7 @@
           </div>
           <p class="lede" id="resultNote"></p>
           <ol class="worked" id="resultList"></ol>
-          <p class="hint">Choose a leg above to see its rise and run on the grid.</p>
+          <p class="hint" id="resultHint">Choose a leg above to see its work, and its rise and run on the grid.</p>
           <div class="fire-row">
             <button type="button" class="fire ready" id="nextBtn"><span class="fire-label">Next puzzle</span></button>
           </div>
@@ -210,6 +201,30 @@
       </section>
     </div>
   </main>
+
+  <!-- ============================== THE MENU ============================= -->
+  <!-- Opens from the button in the top right corner. Large text comes first, so the
+       student who needs it meets it before anything else there is to read. -->
+  <dialog class="dlg menu" id="menuDlg" aria-labelledby="menuH">
+    <div class="dlg-head">
+      <h2 id="menuH">Menu</h2>
+      <button type="button" class="btn" data-close>Close</button>
+    </div>
+    <button type="button" class="btn large-btn menu-item" id="largeBtn" aria-pressed="false" aria-describedby="largeBtnNote"><span class="large-aa" aria-hidden="true">A<b>A</b></span> <span>Large text</span><span class="menu-state" id="largeBtnState" aria-hidden="true">Off</span></button>
+    <p class="sr-only" id="largeBtnNote">Every word and number at least 18 point, on the grid too.</p>
+    <h3 class="menu-h" id="levelsH">Level</h3>
+    <div class="levels" id="levelBtns" role="group" aria-labelledby="levelsH">
+      <button type="button" class="lvl" data-level="0" aria-pressed="false"><span class="lvl-n">Measure</span><span class="lvl-d">Rise and run</span></button>
+      <button type="button" class="lvl" data-level="1" aria-pressed="false"><span class="lvl-n">Level 1</span><span class="lvl-d">1 mirror</span></button>
+      <button type="button" class="lvl" data-level="2" aria-pressed="false"><span class="lvl-n">Level 2</span><span class="lvl-d">2 mirrors</span></button>
+      <button type="button" class="lvl" data-level="3" aria-pressed="false"><span class="lvl-n">Level 3</span><span class="lvl-d">3 mirrors</span></button>
+    </div>
+    <p class="hint menu-note" id="menuNote" role="status" hidden></p>
+    <div class="menu-more">
+      <button type="button" class="btn menu-item" id="howBtn" aria-haspopup="dialog">How to play</button>
+      <button type="button" class="btn menu-item" id="settingsBtn" aria-haspopup="dialog">Settings</button>
+    </div>
+  </dialog>
 
   <!-- ============================== DIALOGS ============================== -->
   <dialog class="dlg" id="howDlg" aria-labelledby="howH">

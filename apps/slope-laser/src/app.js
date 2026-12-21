@@ -398,13 +398,8 @@
     $('hudStreak').textContent = lv.streak;
     $('hudBest').textContent = lv.best;
     $('hudShots').textContent = st.shots;
-    var sel = $('levelSelect');
-    Array.prototype.forEach.call(sel.options, function (o) {
-      var oid = Number(o.value), ok = unlocked(oid);
-      o.disabled = !ok;
-      o.textContent = levelInfo(oid).label + (ok ? ': ' + levelInfo(oid).detail : ' (locked)');
-    });
-    sel.value = String(st.level);
+    // The top bar names the level being played; the menu is where it is changed.
+    $('levelNowText').textContent = levelInfo(st.level).label + ': ' + levelInfo(st.level).detail;
     Array.prototype.forEach.call($('levelBtns').querySelectorAll('.lvl'), function (b) {
       var id = Number(b.getAttribute('data-level'));
       b.setAttribute('aria-pressed', String(id === st.level));
@@ -430,7 +425,9 @@
     if (blocked(i)) {
       return { cls: 'miss', text: '\u2717 blocked', say: 'blocked by ' + blockerName(i) };
     }
-    var eq = t && t.say === 'undefined' ? '' : 'm =';     // "m = undefined" does not fit a narrow tab
+    // "m = undefined" does not fit a narrow tab, and in large text a tab is the leg's
+    // number and its slope, with no room for "m =" either.
+    var eq = settings.large || (t && t.say === 'undefined') ? '' : 'm =';
     if (leg.state === 'hit' && t) return { cls: 'hit', text: ('\u2713 ' + eq).trim(), slope: t, say: 'hit, slope ' + t.say };
     if (leg.state === 'slip') {
       return M() ? { cls: 'slip', text: '\u2713 check rise, run', say: 'hit, but check the rise and run' }
@@ -487,6 +484,8 @@
     var show = cut || (!!leg.msg && st.phase !== 'won');
     box.hidden = !show;
     box.classList.toggle('closed', !st.msgOpen);       // only matters where it lies over the pad
+    // Large text beside the grid: an open note takes the number pad's place until it is put away.
+    $('aim').classList.toggle('msg-up', show && st.msgOpen && (cut || leg.msg.tone !== 'good'));
     $('slopeHelp').hidden = show || keypadOn();   // a message, or the pad's own keys, take the hint's place
     $('measureHelp').hidden = !M() || show || keypadOn();
     if (!show) return;
@@ -633,6 +632,14 @@
   var fitQueued = false, MIN_GRID = 200;
   var MAX_GRID = 960, AIM_MIN = 470, AIM_MAX = 640, HUD_ROW = 54;   // the wide layout: grid, then the formula column
   var wideQuery = window.matchMedia ? window.matchMedia('(min-width: 880px)') : null;
+  // Large text (asked for on 2026-12-21: one screen there too, on anything bigger than a
+  // phone). The same two layouts, with the room 18 point type needs: a wider formula
+  // column, and a grid that is never smaller than its own numbers can be read at.
+  var LARGE_FIT_W = 700, LARGE_MIN_GRID = 300, LARGE_AIM_MIN = 560, LARGE_AIM_MAX = 760;
+  // At 700px the formula column holds four leg tabs in a row, each point on one line and
+  // "undefined" beside the answer, so it gets that much as long as the grid keeps 460.
+  var LARGE_AIM_WANT = 700, LARGE_GRID_KEEP = 460;
+  var largeWideQuery = window.matchMedia ? window.matchMedia('(min-width: 1000px)') : null;
   function scheduleFit() {
     if (fitQueued) return;
     fitQueued = true;
@@ -647,48 +654,59 @@
     // A wide screen (a laptop, a desktop, the site's frame): the grid starts right under
     // the header and is as tall as the window allows, the score row sits under Fire, and
     // the formula column takes the width the grid leaves, up to AIM_MAX.
-    var wide = !stacked && !settings.large && !!(wideQuery && wideQuery.matches);
+    var large = settings.large, lfit = large && window.innerWidth >= LARGE_FIT_W;
+    var wide = !stacked && (large ? lfit && !!(largeWideQuery && largeWideQuery.matches) : !!(wideQuery && wideQuery.matches));
     var hud = $('hud'), play = stage.parentNode;
-    root.classList.toggle('wide', wide);
+    var minGrid = large ? LARGE_MIN_GRID : MIN_GRID, aimMin = large ? LARGE_AIM_MIN : AIM_MIN, aimMax = large ? LARGE_AIM_MAX : AIM_MAX;
+    root.classList.toggle('wide', wide && !large);
+    root.classList.toggle('lwide', wide && large);
+    root.classList.toggle('lfit', lfit);
+    // Where Fire's row starts, from the bottom of the column: the feedback that lies
+    // over the number pad rests on it.
+    var fireRow = $('fireRow');
+    var fireH = fireRow.hidden ? 0 : Math.max(fireRow.offsetHeight, Math.round(ar.bottom - fireRow.getBoundingClientRect().top));
+    if (aim.style.getPropertyValue('--fire-h') !== fireH + 'px') aim.style.setProperty('--fire-h', fireH + 'px');
+    root.classList.toggle('narrow-aim', large && aim.clientWidth < 650);
     if (wide) {
+      var hudRow = large ? hud.offsetHeight + 8 : HUD_ROW;
       var padB = parseFloat(window.getComputedStyle(app).paddingBottom) || 0;
       var playW = Math.floor(play.clientWidth), colGap = parseFloat(window.getComputedStyle(play).columnGap) || 0;
       var top = play.getBoundingClientRect().top + window.pageYOffset;
       var tall = Math.floor(window.innerHeight - top - padB);          // the most a grid could have
-      var across = playW - colGap - AIM_MIN;                           // and the most the width allows
+      var across = playW - colGap - aimMin;                            // and the most the width allows
+      if (large) across = Math.max(playW - colGap - LARGE_AIM_WANT, Math.min(across, LARGE_GRID_KEEP));
       // Where the width is what limits the grid, the score row fits above it at no cost.
       // Otherwise it goes under Fire and the grid has the whole height.
-      var hudUp = tall - across >= HUD_ROW - 24;                       // or nearly none
+      var hudUp = tall - across >= hudRow - 24;                        // or nearly none
       if (hudUp !== (hud.parentNode === stage)) { if (hudUp) stage.insertBefore(hud, wrap); else aim.appendChild(hud); }
-      var wsize = Math.max(MIN_GRID, Math.min(tall - (hudUp ? HUD_ROW : 0), across, MAX_GRID));
-      var aimW = Math.max(AIM_MIN, Math.min(AIM_MAX, playW - colGap - wsize));
-      root.classList.toggle('roomy', aimW >= 560);
-      root.classList.toggle('fits', tall >= MIN_GRID);
+      var wsize = Math.max(minGrid, Math.min(tall - (hudUp ? hudRow : 0), across, MAX_GRID));
+      var aimW = Math.max(aimMin, Math.min(aimMax, playW - colGap - wsize));
+      root.classList.toggle('roomy', !large && aimW >= 560);
+      root.classList.toggle('fits', tall >= minGrid);
+      if (large) { if (aim.style.getPropertyValue('--aim-h') !== tall + 'px') aim.style.setProperty('--aim-h', tall + 'px'); }
+      else aim.style.removeProperty('--aim-h');
       if (play.style.getPropertyValue('--aim-w') !== aimW + 'px') play.style.setProperty('--aim-w', aimW + 'px');
       if (wrap.style.getPropertyValue('--fit') !== wsize + 'px') wrap.style.setProperty('--fit', wsize + 'px');
       return;
     }
+    aim.style.removeProperty('--aim-h');
     if (hud.parentNode !== stage) {          // back above the grid
       stage.insertBefore(hud, wrap);
       play.style.removeProperty('--aim-w'); root.classList.remove('roomy');
       sr = stage.getBoundingClientRect(); ar = aim.getBoundingClientRect(); wr = wrap.getBoundingClientRect();
     }
-    aim.style.setProperty('--fire-h', ($('fireRow').hidden ? 0 : $('fireRow').offsetHeight) + 'px');
     var vh = window.innerHeight, colW = Math.floor(stage.clientWidth);
     var cs = window.getComputedStyle(app), gap = parseFloat(window.getComputedStyle(aim.parentNode).rowGap) || 0;
     var pad = parseFloat(cs.paddingBottom) || 0;
     var below = (sr.bottom - wr.bottom) + pad + (stacked ? ar.height + gap : 0);
     var room = Math.floor(vh - (wr.top + window.pageYOffset) - below);
-    // Large text rarely fits one screen: 18 point type needs the room. Unless it truly
-    // does (a big monitor), the grid keeps the size the style sheet gives it and the page
-    // scrolls, rather than a squeezed grid on a page that scrolls anyway.
-    if (settings.large && (stacked || room < 380 || ar.bottom + window.pageYOffset + pad > vh + 1)) {
-      wrap.style.removeProperty('--fit'); root.classList.remove('fits'); return;
-    }
+    // Large text on a phone: 18 point type cannot share that screen with a grid. The
+    // grid keeps the size the style sheet gives it and the page scrolls.
+    if (large && !lfit) { wrap.style.removeProperty('--fit'); root.classList.remove('fits'); return; }
     // Too little room even for a small grid (a very short phone): the grid keeps its
     // least size and the page scrolls by what is left over.
-    var size = Math.min(colW, Math.max(MIN_GRID, room));
-    root.classList.toggle('fits', room >= MIN_GRID);
+    var size = Math.min(colW, Math.max(minGrid, room));
+    root.classList.toggle('fits', room >= minGrid);
     if (Math.abs(size - wr.width) >= 1 || !wrap.style.getPropertyValue('--fit')) wrap.style.setProperty('--fit', size + 'px');
   }
 
@@ -951,6 +969,7 @@
     if (!st.msgOpen) return;
     st.msgOpen = false;
     $('legMsg').classList.add('closed');
+    $('aim').classList.remove('msg-up');
     scheduleFit();
   }
   $('msgHide').addEventListener('click', function () {
@@ -1284,7 +1303,7 @@
 
   function buildStages() {
     var host = $('levelBtns');
-    host.setAttribute('aria-label', 'Stage');
+    $('levelsH').textContent = 'Stage';
     host.textContent = '';
     LEVELS.forEach(function (L) {
       var b = el('button', 'lvl');
@@ -1490,6 +1509,7 @@
     document.documentElement.classList.toggle('large', settings.large);
     board.setLarge(settings.large);
     $('largeBtn').setAttribute('aria-pressed', String(settings.large));
+    $('largeBtnState').textContent = settings.large ? 'On' : 'Off';
     $('setLarge').checked = settings.large;
     board.setReduced(reduced());
     board.setShowCoords(settings.coords && !M());
@@ -1500,7 +1520,7 @@
     $('setCoords').checked = settings.coords;
     $('setKeypad').checked = keypadOn();
     $('setUnlock').checked = settings.unlock;
-    if (st.puzzle) { renderHud(); renderTray(); renderCard(); renderPanels(); renderPoints(); }
+    if (st.puzzle) { renderHud(); renderTray(); renderChips(); renderCard(); renderPanels(); renderPoints(); }
     scheduleFit();
   }
   function bindSetting(id, key) {
@@ -1532,15 +1552,24 @@
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
   }
   function closeDialog(dlg) {
-    if (dlg.close) dlg.close(); else dlg.removeAttribute('open');
+    if (!dlg.open && !dlg.hasAttribute('open')) return;
+    if (dlg.close) dlg.close(); else { dlg.removeAttribute('open'); if (dlg.id === 'menuDlg') $('menuBtn').setAttribute('aria-expanded', 'false'); }
   }
   Array.prototype.forEach.call(document.querySelectorAll('dialog'), function (dlg) {
     dlg.addEventListener('click', function (ev) {
       if (ev.target === dlg || ev.target.hasAttribute('data-close')) closeDialog(dlg);
     });
   });
-  $('howBtn').addEventListener('click', function () { openDialog($('howDlg')); });
-  $('settingsBtn').addEventListener('click', function () { openDialog($('settingsDlg')); });
+  /* The menu (the button in the top right corner): Large text, the levels, How to play
+     and Settings. Choosing a level, or one of the two pages, closes it. */
+  $('menuBtn').addEventListener('click', function () {
+    $('menuNote').hidden = true;
+    openDialog($('menuDlg'));
+    $('menuBtn').setAttribute('aria-expanded', 'true');
+  });
+  $('menuDlg').addEventListener('close', function () { $('menuBtn').setAttribute('aria-expanded', 'false'); });
+  $('howBtn').addEventListener('click', function () { closeDialog($('menuDlg')); openDialog($('howDlg')); });
+  $('settingsBtn').addEventListener('click', function () { closeDialog($('menuDlg')); openDialog($('settingsDlg')); });
 
   /* ── buttons ─────────────────────────────────────────────────────────── */
 
@@ -1568,29 +1597,20 @@
     var b = ev.target.closest ? ev.target.closest('.lvl') : null;
     if (!b) return;
     var id = Number(b.getAttribute('data-level'));
-    if (id === st.level) return;
+    if (id === st.level) { closeDialog($('menuDlg')); return; }
     if (!unlocked(id)) {                     // Version B
       var before = levelInfo(LEVEL_IDS[LEVEL_IDS.indexOf(id) - 1]);
       Sound.play('nudge');
-      announce(levelInfo(id).label + ' is locked. Hit the target ' + P.UNLOCK_HITS + ' times on ' + before.label + ' to open it.');
-      $('mission').textContent = levelInfo(id).label + ' opens after ' + P.UNLOCK_HITS + ' hits on ' + before.label + '.';
-      window.setTimeout(setMission, 3200);
+      // Said in the menu itself (a status line there is read out), since the menu is open.
+      $('menuNote').textContent = levelInfo(id).label + ' is locked. Hit the target ' + P.UNLOCK_HITS + ' times on ' + before.label + ' to open it.';
+      $('menuNote').hidden = false;
       return;
     }
     st.level = id;
     progress.level = id;
     saveProgress();
     Sound.play('tick');
-    newPuzzle(false);
-    announce(levelInfo(id).label + ', ' + levelInfo(id).detail + '. ' + $('mission').textContent);
-  });
-  $('levelSelect').addEventListener('change', function () {
-    var id = Number(this.value);
-    if (id === st.level || !unlocked(id)) { this.value = String(st.level); return; }
-    st.level = id;
-    progress.level = id;
-    saveProgress();
-    Sound.play('tick');
+    closeDialog($('menuDlg'));
     newPuzzle(false);
     announce(levelInfo(id).label + ', ' + levelInfo(id).detail + '. ' + $('mission').textContent);
   });
@@ -1605,12 +1625,6 @@
     buildStages();
     while (!unlocked(st.level)) st.level = LEVEL_IDS[LEVEL_IDS.indexOf(st.level) - 1];
   }
-  LEVELS.forEach(function (L) {
-    var o = el('option', '', L.label + ': ' + L.detail);
-    o.value = String(L.id);
-    $('levelSelect').appendChild(o);
-  });
-  if (B) $('levelSelect').setAttribute('aria-label', 'Stage');
   buildKeypad();
   applySettings();
   newPuzzle(false);

@@ -489,14 +489,26 @@ Then, manually:
   gives the grid the height that is left after everything else (`--fit` on `#boardWrap`)
   and runs again whenever something changes size; the block headed ONE SCREEN in
   `styles.css` makes everything around the grid small enough for there to be room. On a
-  phone that means: the level buttons become a menu (`#levelSelect`), the header buttons
-  become symbols, "undefined" becomes a key on the number pad, and the feedback for a miss
-  lies over the pad with a Hide button. It holds from a 390 by 664 phone screen up. It
+  phone that means: "undefined" becomes a key on the number pad, and the feedback for a
+  miss lies over the pad with a Hide button. It holds from a 390 by 664 phone screen up. It
   does not hold on a 375 by 548 screen (an iPhone SE with Safari's bars: the grid stays at
   200 px and the page scrolls about 80 px), inside the site's frame at phone width (the
   frame is too short, so the page sends phones to "Open full screen"), or with large text
-  on, where 18 point type cannot share a screen with a grid. When changing the layout, add
-  nothing above or below the grid without checking a phone.
+  on a phone, where 18 point type cannot share the screen with a grid. When changing the
+  layout, add nothing above or below the grid without checking a phone.
+- **Slope Laser's top bar is one row with a menu** (asked for on 2026-12-21, to keep all
+  of play on screen): the title, the level being played (`#levelNow`) and one button in
+  the top right corner (`#menuBtn`). The menu it opens (`#menuDlg`, a `<dialog>` placed in
+  that corner) holds Large text first, then the level buttons (`#levelBtns`), then How to
+  play and Settings. It is the same on every screen and at both text sizes; the phone's
+  level `<select>` and the symbol-only header buttons are gone. Choosing a level or a page
+  closes the menu; Large text switches with the menu left open. A locked stage in Version
+  B says why in the menu (`#menuNote`). The bar runs the full width of the window (the
+  width cap is on `main`, not on `.app`), so the button is in the screen's own corner.
+- **A tablet held sideways** (touch, so the number pad shows beside the grid) gets a
+  two-row pad under Fire with "undefined" as a key, and an open miss note takes the pad's
+  place until Hide or a tap in a box puts it away (`.aim.msg-up`, set in `renderMessage`).
+  Found and fixed on 2026-12-21: before then that size scrolled at the usual text size.
 - **Slope Laser's desktop layout gives the grid the height** (asked for on 2026-12-19).
   On a wide screen `fitScreen()` puts `wide` on `<html>`: the grid starts right under the
   header and is as tall as the window allows (up to 960 px), its column is no wider than
@@ -506,7 +518,7 @@ Then, manually:
   site's 1034 px frame) it stays above the grid instead. On a monitor from 1500 by 880 the
   formula, tabs and Fire are larger. The rules are the `html.wide` blocks in `styles.css`.
 - **Slope Laser has a large-text mode** (added 2026-12-19 for a student who needs 18 point
-  type at the least). The **Large text** button in the header, and the same switch in
+  type at the least). **Large text**, the first item in the menu, and the same switch in
   Settings, puts `large` on `<html>`; the choice is kept in `mathlab.slope-laser.settings`
   and both versions share it. The rule it keeps: no text under 24 CSS px anywhere, the
   grid included. How: every `font-size` in `styles.css` is written
@@ -514,8 +526,30 @@ Then, manually:
   under `html.large`, so write any new size the same way and it is covered. Sizes are in
   rem so the device's own text size scales them too. Text on the canvas goes through
   `fontPx()` and `tickPx()` in `src/board.js`, which hold the same floor; the tags on the
-  grid drop their coordinates in this mode and `#pointsList` under the grid lists them
-  instead. The layout rules for the mode are one block in `styles.css` headed LARGE TEXT.
+  grid drop their coordinates in this mode. The layout rules for the mode are one block in
+  `styles.css` headed LARGE TEXT.
+- **Large text fits one screen too, on anything bigger than a phone** (asked for on
+  2026-12-21). From 700 px across, `fitScreen()` sizes the grid to the room in large text
+  as it does at the usual size (`html.lfit`), and from 1000 px the grid sits beside the
+  formula (`html.lwide`, formula column 560 to 760 px). The type keeps its 18 point floor;
+  the room comes from the layout: a leg tab is its number and its state (no "m ="), the
+  card's heading is spoken only and its points row names the leg's two points with short
+  names, **the labels y2, y1, x2, x1 sit inside the empty formula boxes** (`.in-l`, hidden
+  by `:placeholder-shown` once a number is typed, so the empty formula reads
+  (y2) - (y1) over (x2) - (x1)), the number pad is two rows, the mission, the hints and
+  the line under Fire are spoken only, and the result shows the work for one leg at a
+  time (the leg whose tab is chosen). Beside the grid the formula column is capped at the
+  window's height (`--aim-h`): if a note is too long, the card scrolls inside itself and
+  the page stays put. Measured at 1366 by 650, 1280 by 720, 1920 by 1080 and four iPad
+  sizes, both versions: nothing is off screen. A phone gets the same compact rows and
+  still scrolls (about 640 px at 390 by 664, down from about 2,270), and lists the
+  points under the grid (`#pointsList`) as before. Two places where a long miss note
+  scrolls inside the card: the site's own 1034 by 643 frame, and (seen once in three runs)
+  a 1024 by 690 screen, an older iPad held sideways, on Version B's four-leg stage, where
+  the tabs take two rows. The formula column is given 700 px when the grid can keep 460
+  (`LARGE_AIM_WANT`, `LARGE_GRID_KEEP`), because at 700 the four tabs fit one row, each
+  point fits one line and "undefined" sits beside the answer. The slope box is one width
+  in large text, wide enough for the word "undefined", so the answer never moves.
 - **Slope Laser has a Version B in the same files** (added 2026-12-19, not linked from the
   site yet): `apps/slope-laser/index.html?mode=b`. Version A is the game as it was and is
   the default. Version B is a run of five stages: measuring a straight shot, the same

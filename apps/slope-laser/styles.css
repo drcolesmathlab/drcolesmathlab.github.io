@@ -105,26 +105,38 @@ h2:focus, h3:focus { outline: none; }
 .skip:focus { top: 12px; }
 
 .app {
-  max-width: 1280px;
-  margin: 0 auto;
   padding: 10px 16px 24px;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
+/* The top bar runs the full width, so the menu button is in the screen's own corner; the
+   game under it is as wide as it is useful and sits in the middle. */
+main { width: 100%; max-width: 1280px; margin: 0 auto; }
 
 /* ============================================================================
    HEADER
    ========================================================================== */
+/* One short row on every screen: the title, the level being played, and the menu button
+   in the top right corner, which holds everything else (asked for on 2026-12-21). */
 header.bar {
   display: flex;
   align-items: center;
-  gap: 8px 10px;
-  flex-wrap: wrap;
-  padding: 0 0 10px;
+  gap: 8px 12px;
+  flex-wrap: nowrap;
+  padding: 0 0 8px;
   border-bottom: 1px solid var(--line);
 }
-.title { margin-right: auto; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; }
+.title { margin-right: auto; display: flex; align-items: baseline; flex-wrap: nowrap; gap: 0 10px; min-width: 0; white-space: nowrap; }
+.now {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: max(var(--min-text), 0.9375rem); font-weight: 800; color: var(--ink-soft);
+}
+.menu-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 44px; min-height: 44px; padding: 4px 11px; }
+.menu-ico { display: inline-flex; flex-direction: column; gap: 4px; width: 20px; }
+.menu-ico i { display: block; height: 3px; border-radius: 2px; background: currentColor; }
+.menu-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 759px) { .wordmark { display: none; } }
 /* Wordmark split the way the site splits it: white "Dr. Cole's", cyan "Math Lab". */
 .wordmark { font-size: max(var(--min-text), 0.8125rem); font-weight: 900; letter-spacing: .02em; color: var(--brand); }
 .wordmark b { color: var(--ink); font-weight: 900; }
@@ -160,20 +172,30 @@ html[data-mode="b"] [data-only="a"] { display: none !important; }
   border: 1px solid var(--line-strong); color: var(--ink-soft);
   font-size: max(var(--min-text), 0.75rem); font-weight: 900; letter-spacing: .06em; text-transform: uppercase;
 }
-.levels { display: flex; border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; }
+/* The menu: a panel in the top right corner, under the button that opens it. */
+.dlg.menu { width: min(21rem, calc(100vw - 16px)); margin: 8px 8px auto auto; padding: 12px 14px 14px; }
+.dlg.menu[open] { display: flex; flex-direction: column; gap: 10px; }
+.dlg.menu .dlg-head { margin-bottom: 0; }
+.menu-item { width: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: 44px; text-align: left; }
+.menu-state { margin-left: auto; font-weight: 900; }
+.menu-h { font-size: max(var(--min-text), 0.8125rem); font-weight: 900; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-faint); margin: 2px 0 -4px; }
+.menu-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.menu-more .menu-item { justify-content: center; text-align: center; }
+.menu-note { color: var(--gold); font-weight: 700; }
+.levels { display: grid; gap: 6px; }
 .lvl {
-  appearance: none; border: 0; background: var(--panel-2);
-  min-height: var(--tap); padding: 3px 14px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15;
+  appearance: none; background: var(--panel-2);
+  border: 1px solid var(--line-strong); border-radius: 10px;
+  min-height: 44px; padding: 4px 14px;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 14px; line-height: 1.2; text-align: left;
 }
-.lvl + .lvl { border-left: 1px solid var(--line-strong); }
-.lvl-n { font-weight: 900; font-size: max(var(--min-text), 0.9375rem); color: var(--ink); }
-.lvl-d { font-size: max(var(--min-text), 0.75rem); font-weight: 700; color: var(--ink-faint); }
+.lvl-n { font-weight: 900; font-size: max(var(--min-text), 1rem); color: var(--ink); }
+.lvl-d { font-size: max(var(--min-text), 0.875rem); font-weight: 700; color: var(--ink-faint); }
 .lvl:hover { background: #1d1c3a; }
-.lvl[aria-pressed="true"] { background: var(--brand); }
+.lvl[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); }
 .lvl[aria-pressed="true"] .lvl-n,
 .lvl[aria-pressed="true"] .lvl-d { color: var(--on-brand); }
-.lvl:focus-visible { outline-offset: -4px; outline-color: var(--ink); }
+.lvl:focus-visible { outline-offset: 2px; }
 /* Version B: a stage that has not been opened yet. Says "Locked" as well as dimming. */
 .lvl.shut { cursor: default; background: transparent; }
 .lvl.shut .lvl-n { color: var(--ink-faint); }
@@ -342,6 +364,7 @@ html[data-mode="b"] [data-only="a"] { display: none !important; }
 .frac-row.bottom { align-items: flex-start; padding-top: .16em; }
 .frac-bar { align-self: stretch; height: 3px; border-radius: 2px; background: var(--ink); }
 .cell { display: inline-flex; flex-direction: column; align-items: center; }
+.in-l { display: none; }
 .cell-l { font-size: max(var(--min-text), .58em); font-weight: 800; font-style: italic; color: var(--ink-faint); line-height: 1.35; }
 /* Each substitution box sits in printed parentheses: a value goes into the formula
    as (3) or (-2), so a negative never runs into the minus sign beside it. */
@@ -583,11 +606,7 @@ sub { font-size: max(var(--min-text), .68em); font-style: normal; line-height: 0
 @media (max-width: 520px) {
   .app { padding: 8px 10px 20px; }
   .title h1 { font-size: max(var(--min-text), 1.3125rem); }
-  /* Two leg tabs and all the level buttons to a row at the usual text size; fewer, by
-     wrapping, when the device's text size is turned up. */
-  .levels { order: 3; width: 100%; flex-wrap: wrap; }
   .chips { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); }
-  .lvl { flex: 1 1 4.6rem; box-shadow: 0 -1px 0 var(--line-strong); }
   .stat { padding: 4px 10px; }
   .stat-k { font-size: max(var(--min-text), 0.6875rem); }
   .card { padding: 12px 12px 14px; }
@@ -603,29 +622,7 @@ sub { font-size: max(var(--min-text), .68em); font-style: normal; line-height: 0
    enough for there to be some. Large text is left out: 18 point type cannot share a
    phone screen with a grid, so there the page scrolls as before.
    ========================================================================== */
-.lvl-select {
-  display: none; appearance: none; min-width: 0; flex: 0 1 auto;
-  min-height: 36px; padding: 2px 26px 2px 9px;
-  background: var(--panel-2) linear-gradient(45deg, transparent 50%, var(--ink) 50%) no-repeat right 14px center / 6px 6px;
-  border: 1px solid var(--line-strong); border-radius: 9px;
-  color: var(--ink); font: 800 0.8125rem var(--sans); font-size: max(var(--min-text), 0.8125rem);
-  text-overflow: ellipsis;
-}
-.btn-ico { display: none; }
 .msg-x { display: none; }
-
-/* The header stays on one row: its buttons become symbols before it would wrap. */
-@media (max-width: 1180px) {
-  html:not(.large) #howBtn .btn-txt, html:not(.large) #settingsBtn .btn-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  html:not(.large) #howBtn .btn-ico, html:not(.large) #settingsBtn .btn-ico { display: inline; }
-  html:not(.large) #howBtn, html:not(.large) #settingsBtn { min-width: var(--tap); padding: 4px 10px; }
-  html[data-mode="b"]:not(.large) .wordmark { display: none; }
-}
-@media (max-width: 1000px) {
-  html:not(.large) .wordmark { display: none; }
-  html[data-mode="b"]:not(.large) #largeBtn .btn-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  html[data-mode="b"]:not(.large) .large-btn { gap: 0; }
-}
 
 /* Beside the grid in a frame that is not tall (a Chromebook, the site's own frame):
    one row of leg tabs and a tighter card, so a miss message still fits above Fire. */
@@ -641,7 +638,6 @@ sub { font-size: max(var(--min-text), .68em); font-style: normal; line-height: 0
   html:not(.large) .chip-state { flex-basis: 100%; min-height: 2.9em; }
   html:not(.large) .tray { gap: 4px 8px; }
   html:not(.large) .mirror-btn { min-height: 34px; padding: 2px 10px; font-size: 0.875rem; }
-  html:not(.large) .lvl { padding: 2px 10px; }
   html:not(.large) .points { gap: 6px; }
   html:not(.large) .pt { padding: 2px 9px 3px; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; }
   html:not(.large) .pt dd { font-size: 1.125rem; }
@@ -677,18 +673,14 @@ sub { font-size: max(var(--min-text), .68em); font-style: normal; line-height: 0
    can be and still be tapped. (The tablet's sizes are raised again just below.) */
 @media (max-width: 879px), (max-height: 520px) and (max-width: 960px) {
   html:not(.large) .app { padding: 5px 8px; gap: 4px; }
-  html:not(.large) header.bar { padding-bottom: 5px; gap: 5px; flex-wrap: nowrap; }
+  html:not(.large) header.bar { padding-bottom: 5px; gap: 8px; }
   html:not(.large) .wordmark { display: none; }
-  html:not(.large) .title { flex: none; flex-wrap: nowrap; gap: 0 6px; }
-  html:not(.large) .title h1 { font-size: 1.0625rem; white-space: nowrap; }
+  html:not(.large) .title { flex: none; gap: 0 6px; }
+  html:not(.large) .title h1 { font-size: 1.0625rem; }
   html:not(.large) .mode-tag { display: none; }
-  html:not(.large) .levels { display: none; }
-  html:not(.large) .lvl-select { display: block; }
+  html:not(.large) .now { font-size: 0.8125rem; }
   html:not(.large) .btn-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  html:not(.large) .btn-ico { display: inline; }
-  html:not(.large) header.bar .btn { min-height: 40px; min-width: 40px; padding: 2px 8px; font-size: 0.9375rem; }
-  html:not(.large) .lvl-select { min-height: 40px; }
-  html:not(.large) .large-btn { gap: 0; }
+  html:not(.large) .menu-btn { min-height: 40px; min-width: 40px; padding: 2px 9px; }
   html:not(.large) .stage { gap: 4px; }
   html:not(.large) .hud { gap: 2px 10px; flex-wrap: nowrap; }
   html:not(.large) .stat { background: none; border: 0; padding: 0; gap: 4px; }
@@ -775,8 +767,8 @@ sub { font-size: max(var(--min-text), .68em); font-style: normal; line-height: 0
 @media (min-width: 521px) and (max-width: 879px) and (min-height: 521px) {
   html:not(.large) .app { padding: 8px 14px; gap: 7px; }
   html:not(.large) .title h1 { font-size: 1.375rem; }
-  html:not(.large) header.bar .btn { min-height: 44px; min-width: 44px; padding: 4px 12px; font-size: 1.0625rem; }
-  html:not(.large) .lvl-select { min-height: 44px; font-size: 1rem; }
+  html:not(.large) .menu-btn { min-height: 44px; min-width: 44px; padding: 4px 11px; }
+  html:not(.large) .now { font-size: 0.9375rem; }
   html:not(.large) .stat-k { font-size: 0.75rem; }
   html:not(.large) .stat-v { font-size: 1rem; }
   html:not(.large) .hud .btn { min-height: 38px; padding: 2px 14px; font-size: 0.9375rem; }
@@ -824,12 +816,6 @@ sub { font-size: max(var(--min-text), .68em); font-style: normal; line-height: 0
   html:not(.large) .worked-slip { font-size: 0.8125rem; }
   html:not(.large) .worked .wline > :nth-child(3), html:not(.large) .worked .wline > :nth-child(4) { display: inline-flex; }
 }
-@media (min-width: 700px) and (max-width: 879px) and (min-height: 521px) {
-  html:not(.large) .levels { display: flex; }
-  html:not(.large) .lvl-select { display: none; }
-  html:not(.large) .lvl { padding: 2px 10px; }
-  html:not(.large) .lvl-d { font-size: 0.6875rem; }
-}
 /* With the number pad showing, "undefined" is one of its keys. */
 @media (max-width: 879px), (max-height: 520px) and (max-width: 960px) {
   html.pad-on:not(.large) .undef-row { display: none; }
@@ -850,7 +836,7 @@ sub { font-size: max(var(--min-text), .68em); font-style: normal; line-height: 0
    640px) and the pair sits in the middle. The score row is moved under Fire by the
    script and rests on the grid's bottom edge. */
 @media (min-width: 880px) {
-  html.wide .app { max-width: 1680px; }
+  html.wide main { max-width: 1680px; }
   html.wide .play { grid-template-columns: auto minmax(0, var(--aim-w, 470px)); justify-content: center; align-items: stretch; }
   html.wide .board-wrap { width: var(--fit, max(280px, min(calc(100vh - 110px), calc(100vw - 500px)))); margin: 0; }
   html.wide .aim .hud { margin-top: auto; padding-top: 2px; }
@@ -868,6 +854,21 @@ sub { font-size: max(var(--min-text), .68em); font-style: normal; line-height: 0
   html.wide .aim .stat-v { font-size: 0.9375rem; }
   html.wide .aim .hud .btn { min-height: 32px; padding: 2px 12px; font-size: 0.875rem; }
 }
+/* A touch screen beside the grid (a tablet held sideways): the number pad is two rows
+   under Fire, "undefined" is one of its keys, and an open note takes the pad's place
+   until Hide or a tap in a box puts it away (the leg's tab brings it back). */
+html.wide.pad-on .keypad { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 5px; }
+html.wide.pad-on .key { min-height: 44px; padding: 0; }
+html.wide.pad-on .key-back { grid-column: span 1; }
+html.wide.pad-on .key-undefined { grid-column: span 3; font-size: 0.9375rem; }
+html.wide.pad-on .key-next { grid-column: span 2; font-size: 0.9375rem; }
+html.wide.pad-on .undef-row { display: none; }
+html.wide.pad-on .aim.msg-up > .keypad { display: none; }
+html.wide.pad-on .leg-msg { position: relative; }
+html.wide.pad-on .leg-msg.closed { display: none; }
+html.wide.pad-on .leg-msg-head { padding-right: 4.5rem; min-height: 32px; }   /* clear of the Hide button */
+html.wide.pad-on .msg-x { display: inline-flex; align-items: center; position: absolute; top: 5px; right: 6px; min-height: 32px; padding: 2px 12px; font-size: 0.875rem; }
+
 /* A big monitor: the formula and what is around it grow with the room. */
 @media (min-width: 1500px) and (min-height: 880px) {
   html.wide .aim { gap: 16px; }
@@ -904,17 +905,17 @@ sub { font-size: max(var(--min-text), .68em); font-style: normal; line-height: 0
    making room. One column below 1200px, because two columns of text that size do not
    fit side by side; the grid's own text is sized in board.js.
    ========================================================================== */
-html.large { --min-text: 1.5rem; --tap: 3.25rem; }
-html.large body { line-height: 1.35; }
+html.large { --min-text: 1.5rem; --tap: 3rem; }
+html.large body { line-height: 1.3; }
 html.large kbd { font: inherit; font-family: var(--mono); font-weight: 700; }
-html.large .app { gap: 16px; }
 
-.large-btn { display: inline-flex; align-items: baseline; gap: 8px; min-height: max(var(--tap), 44px); }
+.large-btn { min-height: max(var(--tap), 44px); }
 .large-aa { font-weight: 900; letter-spacing: .02em; }
 .large-aa b { font-size: 1.35em; font-weight: 900; }
 .large-btn[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 
-/* The points and their coordinates, under the grid (large text only). */
+/* The points and their coordinates, under the grid: large text on a phone only, where
+   the page scrolls. On bigger screens the card names the two points of the leg. */
 .points-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .points-item {
   background: var(--panel); border: 1px solid var(--line-strong); border-radius: 10px; padding: 4px 12px;
@@ -922,67 +923,198 @@ html.large .app { gap: 16px; }
 }
 .points-name { font-weight: 800; }
 .points-at { font-family: var(--mono); font-weight: 700; }
+html.large.lfit .points-list { display: none; }
 
-html.large header.bar { gap: 10px; }
-html.large .title { flex-basis: 100%; }
-html.large .title h1 { font-size: max(var(--min-text), 2rem); }
-html.large .levels { order: 3; width: 100%; flex-wrap: wrap; gap: 8px; border: 0; border-radius: 0; overflow: visible; }
-html.large .lvl { flex: 1 1 9rem; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 10px; }
-html.large .hud { gap: 8px; }
-html.large .stat { padding: 4px 14px; }
-
-html.large .play { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-html.large .board-wrap { width: min(100%, var(--fit, max(300px, calc(100vh - 2rem)))); }
-@media (min-width: 1200px) {
-  html.large .app { max-width: 1560px; }
-  html.large .play { grid-template-columns: minmax(0, 1fr) minmax(560px, 660px); }
-  html.large .board-wrap { width: min(100%, var(--fit, max(300px, calc(100vh - 13rem)))); }
+/* ── Large text on one screen (asked for on 2026-12-21) ──────────────────────────
+   On a laptop, a tablet and a classroom board, regular play in large text fits one
+   screen with no scrolling, as it does at the usual size. Everything keeps its 18 point
+   floor; the room comes from what is around the text:
+     - the top bar is one row (the menu holds the rest);
+     - a leg tab is its number and its state, and the card names the leg's two points;
+     - the labels y2, y1, x2, x1 sit inside the empty formula boxes, so the empty
+       formula reads (y2) - (y1) over (x2) - (x1) and a number replaces its letter;
+     - the number pad is two rows; the mission and the hints are spoken, and are in
+       How to play.
+   fitScreen in app.js sets html.lfit when it sizes the grid to the room (700px across
+   and up) and html.lwide when the grid sits beside the formula (1000px and up). A phone
+   gets the same compact rows and scrolls for the rest. */
+html.large .app { gap: 8px; padding: 8px 14px 8px; }
+html.large header.bar { padding-bottom: 6px; }
+html.large .title h1 { font-size: max(var(--min-text), 1.75rem); }
+html.large .menu-btn { padding: 4px 14px; }
+html.large .menu-txt { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+html.large .menu-ico { width: 26px; gap: 5px; }
+html.large .menu-ico i { height: 4px; }
+html.large .menu-item, html.large .lvl { min-height: var(--tap); }
+html.large .menu-more { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 1099px) { html.large .wordmark { display: none; } }
+@media (max-width: 699px) {
+  html.large .mode-tag { display: none; }
+  html.large .title h1 { font-size: var(--min-text); }
+  html.large .now { display: none; }      /* no room beside the title: the menu shows the level */
 }
 
-html.large .aim { gap: 14px; }
+html.large .mission { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html.large .stage { gap: 8px; }
+html.large .hud { gap: 2px 18px; }
+html.large .stat { background: none; border: 0; padding: 0; }
+html.large .hud .btn { min-height: 2.75rem; padding: 2px 14px; }
+
+html.large .play { grid-template-columns: minmax(0, 1fr); gap: 8px 16px; }
+html.large .board-wrap { width: min(100%, var(--fit, max(300px, calc(100vh - 2rem)))); }
+@media (min-width: 1000px) {
+  html.large main { max-width: 1800px; }
+  html.large .play { grid-template-columns: auto minmax(0, var(--aim-w, 600px)); justify-content: center; align-items: stretch; }
+  html.large .board-wrap { width: var(--fit, max(300px, min(calc(100vh - 5rem), calc(100vw - 640px)))); margin: 0; }
+  html.large .aim > .hud { margin-top: auto; }
+}
+
+html.large .aim { gap: 8px; position: relative; }
 html.large .aim > .keypad { order: 1; }
 html.large .aim > .fire-row { order: 2; position: static; padding: 0; margin-top: 0; background: none; }
 html.large .aim > .result { order: 3; }
-html.large .tray.idle .hint,
-html.large .undef-ask { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
-html.large .chips { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
-html.large .chip { min-height: 0; padding: 8px 12px 10px 18px; }
-html.large .chip-path, html.large .chip-state { white-space: normal; }
-html.large .chip-state { flex-wrap: wrap; }
-html.large .card { padding: 16px; gap: 14px; }
-html.large .card.locked h3::after { white-space: normal; }
-html.large .points { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+html.large .aim > .hud { order: 4; }
+/* Beside the grid, the column is never taller than the window (--aim-h, from fitScreen).
+   If a long note would make it so, the card scrolls inside itself and the page stays put. */
+html.large.lwide .aim { max-height: var(--aim-h, none); }
+html.large.lwide .card, html.large.lwide .result { min-height: 0; overflow-y: auto; }
+html.large.lwide .card { flex: 0 1 auto; }
+
+/* Version B's mirrors: one row of buttons; the how-to line is spoken once they are down. */
+html.large .tray { gap: 4px 10px; }
+html.large .tray-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html.large .tray.idle .hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html.large .mirror-btn { min-height: 2.75rem; padding: 2px 14px; }
+
+/* Leg tabs: the number, and what state the leg is in. */
+html.large .chips { grid-template-columns: repeat(var(--legs, 4), minmax(0, 1fr)); gap: 8px; }
+html.large .chip { min-height: 3.9rem; padding: 2px 6px 2px 14px; flex-direction: row; align-items: center; gap: 0 10px; }
+/* Four legs in a narrow column (html.narrow-aim, from fitScreen): two rows of two, so
+   "undefined" and "missed" are never cut short. */
+html.large.narrow-aim .chips[data-legs="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html.large .chip-leg, html.large .chip-path { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html.large .chip-n { font-family: var(--mono); font-size: max(var(--min-text), 1.75rem); letter-spacing: 0; }
+html.large .chip-state { min-height: 0; flex-wrap: wrap; white-space: normal; line-height: 1.15; gap: 0 .4em; }
+html.large .chip-state.is-undef, html.large .chip.slip .chip-state, html.large .chip.miss .chip-state { font-family: var(--sans); font-weight: 800; }
+html.large .chip-state .sfrac { font-family: var(--mono); }
+html.large .chip-state .sfrac-stack { line-height: 1.05; }   /* a stacked slope is no taller than the tab */
+
+html.large .card { padding: 8px 12px 10px; gap: 8px; }
+html.large .card-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The leg's two points: each on one line where the column is wide enough for both side
+   by side, and on two lines each where it is not. */
+html.large .points { grid-template-columns: auto auto; gap: 8px; }
+html.large .pt { padding: 1px 10px 3px; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; min-width: 0; }
+html.large .pt dt, html.large .pt dd { white-space: nowrap; }
+html.large .sub-xy { font-family: var(--sans); font-style: italic; font-weight: 800; margin-right: 6px; }
+html.large .nm-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 699px) { html.large .points { grid-template-columns: minmax(0, 1fr); } }
+html.large .measure-how { margin: 0; }
+html.large #slopeHelp, html.large #measureHelp { display: none; }
 html.large .hint.tight { margin: 0 0 10px 0; }
 
-/* The formula: digits at the floor size, labels and subscripts no smaller. The answer
-   drops to a second line on a narrow screen; on one line or two, its bar stays level
-   with its own equals sign. */
-html.large .formula { font-size: var(--min-text); flex-wrap: wrap; gap: 10px 8px; }
+/* The formula: digits at the floor size, subscripts no smaller. The answer drops to a
+   second line on a narrow screen; on one line or two, its bar stays level with its own
+   equals sign. */
+html.large .formula { font-size: var(--min-text); flex-wrap: wrap; justify-content: center; gap: 6px 8px; }
+/* Each part is as tall as the slope written as a fraction (two boxes and the bar), so
+   nothing moves when / is typed. */
+html.large .f-part { min-height: calc(4.2em + 4px); }
 @media (max-width: 520px) {
   /* A phone with the device's text size turned up as well: the boxes stop growing at
      18 point so the formula still fits across the screen. */
   html.large .formula { font-size: min(var(--min-text), max(24px, 6.4vw)); }
   html.large .box-slope.word { font-size: min(var(--min-text), max(24px, 6.4vw)); }
 }
-html.large .undef-row { flex-basis: 100%; margin-left: 0; }
+html.large .box { height: 1.9em; }
 /* A subscript at the floor size only reads as a subscript beside a bigger letter. */
-html.large .cell-l, html.large .f-ref, html.large .sub-xy, html.large .how-formula { font-size: calc(var(--min-text) * 1.36); }
-html.large .cell-l { line-height: 1.15; }
+html.large .cell-l, html.large .in-l, html.large .f-ref, html.large .sub-xy, html.large .how-formula { font-size: calc(var(--min-text) * 1.36); }
 html.large sub { font-size: max(var(--min-text), .74em); line-height: 1; }
-html.large .box-slope { width: 4.4em; }
-html.large .box-slope.word { font-family: var(--sans); font-weight: 800; font-size: var(--min-text); width: 5.8em; height: 1.72em; }
-html.large .undef { padding: 4px 14px; }
+/* y2, y1, x2, x1: inside the empty box, gone once a number is in it. */
+html.large .f-sub .cell-l { display: none; }
+html.large .sub-in { position: relative; }
+html.large .in-l {
+  display: flex; align-items: center; justify-content: center;
+  position: absolute; inset: 0; pointer-events: none;
+  font-weight: 800; font-style: italic; color: var(--ink-faint); line-height: 1; white-space: nowrap;
+}
+html.large .box:not(:placeholder-shown) ~ .in-l { display: none; }
+html.large .f-meas .cell-word { font-size: var(--min-text); }
+/* The slope box is as wide as the word "undefined" needs at this size, always, so the
+   answer stays where it is when that word goes in. */
+html.large .box-slope { width: 5.8em; }
+html.large .box-slope.word { font-family: var(--sans); font-weight: 800; font-size: var(--min-text); width: 5.8em; height: 1.9em; }
+/* "undefined" beside the answer where there is room, on its own line where not. Its
+   lead-in sentence is spoken. With the number pad showing, it is one of the keys. */
+html.large .undef-row { flex-basis: auto; margin-left: 4px; }
+html.large .undef-ask { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html.large .undef { padding: 2px 12px; min-height: 2.75rem; }
+html.large.pad-on .undef-row { display: none; }
 
-html.large .fire { min-height: 4.5rem; }
-html.large .worked li { padding: 10px 14px; }
+/* The feedback for a leg, with the number pad showing. Under the grid (a tablet held
+   upright, a phone) it lies over the pad, so nothing moves. Beside the grid it takes the
+   pad's place. Either way Hide, or a tap in a box, puts it away and the leg's tab brings
+   it back; a leg that hit says so on its tab. */
+html.large .leg-msg { padding: 6px 12px 8px; gap: 4px; }
+html.large.pad-on .leg-msg { position: relative; animation: none; }
+html.large.pad-on .leg-msg-head { padding-right: 5.5rem; min-height: 2.75rem; }
+html.large.pad-on .leg-msg.closed, html.large.pad-on .leg-msg.good { display: none; }
+html.large.pad-on .msg-x { display: inline-flex; align-items: center; position: absolute; top: 4px; right: 6px; min-height: 2.75rem; padding: 2px 12px; }
+html.large.stacked.pad-on .leg-msg { position: absolute; z-index: 3; left: 0; right: 0; bottom: calc(var(--fire-h, 64px) + 6px); max-height: calc(100% - var(--fire-h, 64px) - 6px); overflow: auto; border: 1px solid var(--line-strong); border-left: 4px solid var(--miss); border-radius: 10px; background: #1b1a36; box-shadow: 0 -8px 24px rgba(0, 0, 0, .6); }
+html.large.stacked.pad-on .leg-msg.warn { border-left-color: var(--gold); }
+html.large.lwide.pad-on .aim.msg-up > .keypad { display: none; }
 
-html.large .keypad { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-html.large .key { min-height: 3.5rem; }
+html.large .fire { min-height: 3.25rem; }
+html.large .fire-hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+html.large .result { padding: 8px 12px 10px; gap: 8px; }
+html.large .result h3 { font-size: max(var(--min-text), 1.75rem); }
+html.large .result-stars { font-size: max(var(--min-text), 2rem); }
+/* The result shows the work for one leg at a time, the one whose tab is chosen: four
+   legs of work in 18 point type do not fit beside the grid. */
+html.large .worked li { padding: 4px 12px 6px; }
+html.large .worked li:not(.on) { display: none; }
+
+/* The number pad: two rows (three on a phone), "undefined" among the keys. */
+html.large .keypad { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; }
+html.large .key { min-height: var(--tap); padding: 0; }
 html.large .key-back { grid-column: span 1; }
+html.large .key-undefined { grid-column: span 3; }
 html.large .key-next { grid-column: span 2; }
-html.large .key-undefined { grid-column: span 3; order: 1; }
+html.large .key[data-key="1"], html.wide.pad-on .key[data-key="1"] { order: 1; }
+html.large .key[data-key="2"], html.wide.pad-on .key[data-key="2"] { order: 2; }
+html.large .key[data-key="3"], html.wide.pad-on .key[data-key="3"] { order: 3; }
+html.large .key[data-key="4"], html.wide.pad-on .key[data-key="4"] { order: 4; }
+html.large .key[data-key="5"], html.wide.pad-on .key[data-key="5"] { order: 5; }
+html.large .key[data-key="6"], html.wide.pad-on .key[data-key="6"] { order: 6; }
+html.large .key[data-key="7"], html.wide.pad-on .key[data-key="7"] { order: 7; }
+html.large .key[data-key="8"], html.wide.pad-on .key[data-key="8"] { order: 8; }
+html.large .key[data-key="9"], html.wide.pad-on .key[data-key="9"] { order: 9; }
+html.large .key[data-key="0"], html.wide.pad-on .key[data-key="0"] { order: 10; }
+html.large .key[data-key="-"], html.wide.pad-on .key[data-key="-"] { order: 11; }
+html.large .key[data-key="/"], html.wide.pad-on .key[data-key="/"] { order: 12; }
+html.large .key[data-key="back"], html.wide.pad-on .key[data-key="back"] { order: 13; }
+html.large .key[data-key="undefined"], html.wide.pad-on .key[data-key="undefined"] { order: 14; }
+html.large .key[data-key="next"], html.wide.pad-on .key[data-key="next"] { order: 15; }
+@media (max-width: 699px) { html.large .keypad { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+/* A tablet held upright has the height for bigger keys, and then the feedback that lies
+   over the pad covers less of the formula above it. */
+@media (min-height: 900px) { html.large.stacked.pad-on .key { min-height: 3.75rem; } }
+
+/* A big monitor or a classroom board: the formula and what is around it grow with the room. */
+@media (min-width: 1500px) and (min-height: 880px) {
+  html.large.lwide .aim { gap: 14px; }
+  html.large.lwide .card { padding: 14px 18px 16px; gap: 14px; }
+  html.large.lwide .formula { font-size: 2.125rem; }
+  html.large.lwide .box-slope.word { width: calc(5.8em * 2.125 / 1.5); height: calc(1.9em * 2.125 / 1.5); }
+  html.large.lwide .chip { min-height: 4.75rem; }
+  html.large.lwide .chip-state, html.large.lwide .pt dt, html.large.lwide .leg-msg-body { font-size: 1.75rem; }
+  html.large.lwide .pt dd, html.large.lwide .leg-msg-head { font-size: 1.875rem; }
+  html.large.lwide .fire { min-height: 4.5rem; font-size: 1.75rem; }
+}
 
 html.large .dlg { width: min(900px, calc(100vw - 20px)); padding: 18px 20px 20px; }
+html.large .dlg.menu { width: min(30rem, calc(100vw - 16px)); padding: 12px 14px 14px; }
 html.large .how li { padding-left: 3.1rem; }
 html.large .how li::before { width: 2.25rem; height: 2.25rem; font: 700 1.5rem/2.25rem var(--mono); }
 html.large .toggle input { width: 1.75rem; height: 1.75rem; flex: none; }
