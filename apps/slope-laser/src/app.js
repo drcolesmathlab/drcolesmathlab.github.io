@@ -55,11 +55,11 @@
     msgOpen: true         // on a phone the leg's message lies over the number pad until it is put away
   };
 
-  /* The measuring level (Level 0, Stage 0): each leg's rise and run are measured on the
+  /* The measuring level (Measure, first in both versions): each leg's rise and run are measured on the
      grid with a drag, and the slope is rise over run as measured. No coordinates, no
      formula boxes. Everything else about a round is the same. */
   function M() { return !!(st.puzzle && st.puzzle.measure); }
-  /* Level 0 (asked for on 2026-12-21): the laser is pointed by two drags on the grid, the
+  /* Level 1, pointing (asked for on 2026-12-21; it was Level 0 until the levels were renumbered): the laser is pointed by two drags on the grid, the
      rise and then the run, and the formula fills itself in. Nothing is typed. */
   function A() { return !!(st.puzzle && st.puzzle.aim); }
 
@@ -324,7 +324,7 @@
     if (A()) return diagAim(i);
     return M() ? P.diagnoseMeasure(st.puzzle, i, st.entries[i]) : P.diagnose(st.puzzle, i, st.entries[i]);
   }
-  /* Level 0's version: the boxes are the game's own, so there is nothing to mark. The
+  /* Level 1's version: the boxes are the game's own, so there is nothing to mark. The
      laser is point 1, and point 2 is where the rise and then the run lead from it. Each
      is set by its own drag, the rise first (Dr. Cole, 2026-12-21): entry.aim holds
      { rise, run, riseSet, runSet }, where a number that is not yet set is the one under
@@ -574,7 +574,7 @@
     card.classList.toggle('aiming', aiming);
     $('aimHelp').hidden = !aiming;
     $('aimSteps').hidden = !aiming;
-    if (aiming) {                            // Level 0: point 2 is wherever the laser is pointed
+    if (aiming) {                            // Level 1: point 2 is wherever the laser is pointed
       var sh = aimShown(i);
       $('legTitle').textContent = 'Point the laser at the Target';
       $('pt2Name').textContent = 'Aim point';
@@ -617,7 +617,7 @@
     renderMessage();
   }
 
-  /* Level 0: what the filled-in formula comes to, as a chain of equals signs. The rise
+  /* Level 1: what the filled-in formula comes to, as a chain of equals signs. The rise
      over the run first, exactly as the subtractions give it, and then, only when that
      can be simplified, the slope in simplest form:  = 6 over 4 = 3 over 2. */
   function renderChain(at) {
@@ -700,11 +700,11 @@
   function renderPanels() {
     var won = st.phase === 'won';
     var planning = B && !st.puzzle.ready;    // Version B: mirrors first, formulas after
-    $('legChips').hidden = planning || A();   // Level 0 has one leg and nothing to choose
+    $('legChips').hidden = planning || A();   // Level 1 has one leg and nothing to choose
     $('legCard').hidden = won || planning;
     $('fireRow').hidden = won || planning;
     $('result').hidden = !won;
-    $('keypad').hidden = won || planning || !keypadOn() || A();   // nothing is typed in Level 0
+    $('keypad').hidden = won || planning || !keypadOn() || A();   // nothing is typed in Level 1
   }
 
   function renderAll() {
@@ -957,7 +957,7 @@
     focusField('slope', true, true);
   }
 
-  /* Level 1 only (Dr. Cole, 2026-12-21): the grid shows what the formula boxes say as
+  /* Level 2 only (one mirror; Dr. Cole, 2026-12-21): the grid shows what the formula boxes say as
      they are filled in. Both y-values in: the rise they make, as an arrow from the point
      the leg starts at, labelled at its tip ("Rise 5", "Rise −5"). Both x-values in: the
      run, as an arrow from the end of the rise ("Run 3"). The numbers are the student's
@@ -1066,7 +1066,7 @@
     if (next) { st.lastField = 'slope'; if (mayFocusBox()) focusField('slope'); renderKeypadState(); }
   });
 
-  /* ── Level 0: pointing the laser ─────────────────────────────────────── */
+  /* ── Level 1: pointing the laser ─────────────────────────────────────── */
 
   /* Two steps, in order: the rise, then the run. Each is one drag on the grid (or the
      arrow keys and Enter, or the step's own button), and letting go sets it. A drag that
@@ -1077,7 +1077,7 @@
     if (n === 0) return step === 'rise' ? 'no rise' : 'no run';
     return Math.abs(n) + (step === 'rise' ? (n > 0 ? ' up' : ' down') : (n > 0 ? ' right' : ' left'));
   }
-  /* What Level 0 is waiting for, for the line under the Fire button. */
+  /* What Level 1 is waiting for, for the line under the Fire button. */
   function aimNeeds() {
     var a = st.entries[0].aim, step = aimStep();
     if (step === 'rise') return 'Step 1, the rise: ' + DRAG + ' up or down on the grid.';
@@ -1315,7 +1315,7 @@
 
     st.phase = 'firing';
     st.shots++;
-    var pointed = A() ? aimOf(0) : null;     // Level 0: the beam goes the way it was pointed
+    var pointed = A() ? aimOf(0) : null;     // Level 1: the beam goes the way it was pointed
     var steps = pointed ? P.aimPlan(st.puzzle, pointed.run, pointed.rise, board.edge()) : P.shotPlan(st.puzzle, st.entries, board.edge());
     hideBanner();
     renderHud(); renderTray(); renderCard(); renderFire();
@@ -1379,7 +1379,7 @@
         head = (step.near ? 'So close! ' : '') + 'Leg ' + (i + 1) + (step.near ? ' just missed ' : ' missed ') + e.to.name + '.';
       }
       leg.msg = { tone: 'miss', head: head, body: aimNote(i, d.slope) + ' ' + fixNote(d, i), near: !!step.near, short: aimNote(i, d.slope) };
-      if (A()) {                             // Level 0: nothing was typed, so the fix is on the grid
+      if (A()) {                             // Level 1: nothing was typed, so the fix is on the grid
         leg.marks = {};
         var back = d.slopeOk;                // the right slope, pointed the wrong way
         leg.msg.short = back ? 'The slope is right, but the laser is pointed away from the Target.' : aimNote(i, d.slope);
