@@ -189,8 +189,10 @@ ok(!d.slopeOk && d.slopeCode === 'reciprocal', 'reciprocal of a negative slope')
   // a whole number written as a fraction
   ['6/3', '-8/2', '5/1', '-4/4', '7/7', '4/-1', '6/-3'].forEach((t) => eq(form(t), 'whole', `simplest form: ${t} is a whole number`));
   ['0/5', '0/-3', '-0/2'].forEach((t) => eq(form(t), 'zero', `simplest form: ${t} is 0`));
-  // the minus sign goes on top
-  ['3/-4', '1/-2', '6/-4'].forEach((t) => eq(form(t), 'minus-bottom', `simplest form: ${t} has its minus sign on the bottom`));
+  // one minus sign may be on the top or on the bottom (2026-12-21); it still has to be reduced
+  ['3/-4', '1/-2', '-3/4', '-1/2'].forEach((t) => eq(form(t), 'ok', `simplest form: ${t} is accepted, wherever its one minus sign is`));
+  eq(P.slopeForm('6/-4'), { ok: false, code: 'reduce', n: 6, d: -4, by: 2 }, 'simplest form: 6/-4 must still be reduced');
+  ok(P.sameSlope(P.parseSlope('1/-3'), P.parseSlope('-1/3')), '1/-3 and -1/3 are the same slope');
   ['-3/-4', '-6/-4', '-6/-3'].forEach((t) => eq(form(t), 'two-negatives', `simplest form: ${t} has two minus signs`));
   eq(form('1 1/2'), 'mixed', 'simplest form: a mixed number is not one fraction');
   eq(form(''), 'none', 'simplest form: nothing typed'); eq(form('abc'), 'none', 'simplest form: not a slope');
@@ -202,10 +204,12 @@ ok(!d.slopeOk && d.slopeCode === 'reciprocal', 'reciprocal of a negative slope')
     if (form(best) !== 'ok') wrong++;
     if (!P.sameSlope(P.parseSlope(best), P.legSlope({ dx, dy }))) wrong++;
     if (r.d !== 1 && form(2 * r.n + '/' + 2 * r.d) !== 'reduce') wrong++;
-    if (r.d !== 1 && form(-r.n + '/' + -r.d) === 'ok') wrong++;
-    if (dy + '/' + dx !== best && form(dy + '/' + dx) === 'ok') wrong++;
+    if (r.d !== 1 && r.n > 0 && form(-r.n + '/' + -r.d) === 'ok') wrong++;      // two minus signs
+    const flip = -r.n + '/' + -r.d;                      // the same reduced fraction with its sign on the bottom
+    if (r.d !== 1 && r.n < 0 && form(flip) !== 'ok') wrong++;
+    if (dy + '/' + dx !== best && dy + '/' + dx !== flip && form(dy + '/' + dx) === 'ok') wrong++;
   }
-  eq(wrong, 0, 'simplest form: for every rise and run from -10 to 10, only the reduced form with the sign on top passes');
+  eq(wrong, 0, 'simplest form: for every rise and run from -10 to 10, only the reduced form passes, with one minus sign on the top or the bottom');
   // Decimals (asked for on 2026-12-20: accepted only when exact, no rounding of any sort).
   // For every slope a puzzle can have: its exact decimal, if it has one, is that slope;
   // every rounding and every cut-short version to 1..6 places is not, is named 'rounded',

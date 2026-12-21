@@ -45,6 +45,8 @@
       // Level 0: the laser is pointed in two drags, the rise and then the run. `pointing` is
       // what there is to draw ({ rise, run, step }), `aimDrag` the drag under way.
       aimTool: false, pointing: null, aimDrag: null, onAim: null,
+      // Level 1: the rise and the run the student's own formula boxes make, drawn as arrows
+      live: null,
       large: false, root: 16, edge: EDGE,
       t: 0, last: 0, onPick: null
     };
@@ -602,6 +604,50 @@
       drawRiseRun(A.x, A.y, B.x, B.y, LEG_COLORS[index % LEG_COLORS.length], false, { riseFirst: !!S.puzzle.aim });
     }
 
+    /* A small dark tag on the grid: a line of numbers, and over it, when there is one, a
+       title ("Rise" over "7 − 2 = 5"). tagBox is its size; drawTag draws it centred on
+       (x, y), kept on the board. */
+    function tagBox(text, title) {
+      var fs = fontPx();
+      ctx.font = 'bold ' + fs + 'px ' + MONO;
+      var w = ctx.measureText(text).width;
+      if (title) { ctx.font = '800 ' + fs + 'px ' + SANS; w = Math.max(w, ctx.measureText(title).width); }
+      return { w: w + fs * 0.9, h: title ? fs * 2.7 : fs * 1.5 };
+    }
+    function drawTag(text, x, y, color, title) {
+      var fs = fontPx(), box = tagBox(text, title), w = box.w, h = box.h;
+      x = clamp(x, w / 2 + 3, S.size - w / 2 - 3); y = clamp(y, h / 2 + 3, S.size - h / 2 - 3);
+      ctx.save();
+      ctx.fillStyle = 'rgba(5,6,16,.92)';
+      roundRect(x - w / 2, y - h / 2, w, h, 6); ctx.fill();
+      ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      if (title) {
+        ctx.fillStyle = color; ctx.font = '800 ' + fs + 'px ' + SANS;
+        ctx.fillText(title, x, y - fs * 0.58);
+      }
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold ' + fs + 'px ' + MONO;
+      ctx.fillText(text, x, y + (title ? fs * 0.62 : 0.5));
+      ctx.restore();
+    }
+    /* Tags that keep out of the way: each takes the first of its spots that is off the
+       points' own labels, the points themselves and the tags placed before it. */
+    function placer(color) {
+      var taken = S.labels.map(function (l) { return l.rect; }), r = nodeR();
+      S.puzzle.nodes.forEach(function (n) { taken.push({ x: sx(n.x) - r, y: sy(n.y) - r, w: r * 2, h: r * 2 }); });
+      return function (text, spots, title) {
+        var box = tagBox(text, title), w = box.w, h = box.h, pick = null;
+        var at = function (sp) { return { x: clamp(sp[0], w / 2 + 3, S.size - w / 2 - 3) - w / 2, y: clamp(sp[1], h / 2 + 3, S.size - h / 2 - 3) - h / 2, w: w, h: h }; };
+        spots.forEach(function (sp) {
+          var rect = at(sp);
+          if (!pick && !taken.some(function (t) { return rectsOverlap(rect, t); })) pick = rect;
+        });
+        if (!pick) pick = at(spots[0]);
+        taken.push(pick);
+        drawTag(text, pick.x + w / 2, pick.y + h / 2, color, title);
+      };
+    }
+
     /* A run (flat) and a rise (straight up or down) from point a to point b, each with its
        number. `tool` is the measuring tool's own look: a mark at every unit, so the count
        can be seen, a dot at each end and a faint line from a to b.
@@ -645,56 +691,33 @@
       }
       ctx.restore();
 
-      function tag(text, x, y) {
-        ctx.font = 'bold ' + fs + 'px ' + MONO;
-        var w = ctx.measureText(text).width + fs * 0.9, h = fs * 1.5;
-        x = clamp(x, w / 2 + 3, S.size - w / 2 - 3); y = clamp(y, h / 2 + 3, S.size - h / 2 - 3);
-        ctx.fillStyle = 'rgba(5,6,16,.92)';
-        roundRect(x - w / 2, y - h / 2, w, h, 6); ctx.fill();
-        ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
-        ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(text, x, y + 0.5);
-      }
       var gap = fs * 1.25;
       var runText = opt.text ? opt.text.run : 'run ' + P.fmtNum(dx);
       var riseText = opt.text ? opt.text.rise : 'rise ' + P.fmtNum(dy);
       if (tool && !opt.text && dx === 0 && dy === 0) return;
-      ctx.font = 'bold ' + fs + 'px ' + MONO;
-      var half = riseText ? ctx.measureText(riseText).width / 2 + fs * 0.45 : 0;
+      // Level 0's differences are named on the grid: "Rise" over "7 − 2 = 5", "Run" over its own.
+      var riseTitle = opt.text ? 'Rise' : '', runTitle = opt.text ? 'Run' : '';
+      var half = riseText ? tagBox(riseText, riseTitle).w / 2 : 0;
       if (first) {
-        // Each tag takes the first of its spots that keeps off the points' own labels, the
-        // points themselves and the other tag.
-        var taken = S.labels.map(function (l) { return l.rect; }), r = nodeR();
-        S.puzzle.nodes.forEach(function (n) { taken.push({ x: sx(n.x) - r, y: sy(n.y) - r, w: r * 2, h: r * 2 }); });
-        var place = function (text, spots) {
-          ctx.font = 'bold ' + fs + 'px ' + MONO;
-          var w = ctx.measureText(text).width + fs * 0.9, h = fs * 1.5, pick = null;
-          spots.forEach(function (sp) {
-            var x = clamp(sp[0], w / 2 + 3, S.size - w / 2 - 3), y = clamp(sp[1], h / 2 + 3, S.size - h / 2 - 3);
-            var rect = { x: x - w / 2, y: y - h / 2, w: w, h: h };
-            if (!pick && !taken.some(function (t) { return rectsOverlap(rect, t); })) pick = rect;
-          });
-          if (!pick) pick = { x: clamp(spots[0][0], w / 2 + 3, S.size - w / 2 - 3) - w / 2, y: clamp(spots[0][1], h / 2 + 3, S.size - h / 2 - 3) - h / 2, w: w, h: h };
-          taken.push(pick);
-          tag(text, pick.x + w / 2, pick.y + h / 2);
-        };
+        var place = placer(color), r = nodeR();
+        var riseH = tagBox(riseText || '0', riseTitle).h, runH = tagBox(runText || '0', runTitle).h;
         // The rise's tag goes on the side the run does not: with no run yet, the roomier side.
         var side = dx > 0 ? -1 : dx < 0 ? 1 : (ax > S.size / 2 ? -1 : 1);
         // Close to point a (a short rise, or none) it also has to clear what stands there.
-        var clear = Math.abs(by - ay) / 2 < r + fs ? r + fs * 0.5 : fs * 0.7;
-        var out = dy >= 0 ? -gap : gap, midY = (ay + by) / 2;
-        var under = r + fs * 1.3;                             // a rise of 0 can also sit under or over its point
-        if (riseText) place(riseText, [[ax + side * (half + clear), midY]].concat(dy === 0 ? [[ax, ay + under], [ax, ay - under]] : [], [[ax - side * (half + clear), midY]]));
+        var clear = Math.abs(by - ay) / 2 < r + riseH / 2 ? r + fs * 0.5 : fs * 0.7;
+        var out = (dy >= 0 ? -1 : 1) * (runH / 2 + fs * 0.5), midY = (ay + by) / 2;
+        var under = r + riseH / 2 + fs * 0.55;                // a rise of 0 can also sit under or over its point
+        if (riseText) place(riseText, [[ax + side * (half + clear), midY]].concat(dy === 0 ? [[ax, ay + under], [ax, ay - under]] : [], [[ax - side * (half + clear), midY]]), riseTitle);
         if (runText) {
-          var runHalf = ctx.measureText(runText).width / 2 + fs * 0.45;
+          var runHalf = tagBox(runText, runTitle).w / 2;
           var back = ax - sign(dx || 1) * (runHalf - fs);                                      // out past the corner
           place(runText, [[(ax + bx) / 2, by + out], [ax + (bx - ax) * 0.3, by + out], [(ax + bx) / 2, by - out], [ax + (bx - ax) * 0.3, by - out],
-            [back, by + out], [back, by - out], [bx - (runHalf + r + 5), by], [bx + runHalf + r + 5, by]]);                                    // or beside its end
+            [back, by + out], [back, by - out], [bx - (runHalf + r + 5), by], [bx + runHalf + r + 5, by]], runTitle);                          // or beside its end
         }
         return;
       }
-      if (runText) tag(runText, (ax + bx) / 2, ay + (dy >= 0 ? gap : -gap));
-      if (riseText) tag(riseText, bx + (dx >= 0 ? 1 : -1) * (opt.text ? half + fs * 0.7 : gap + fs * 1.6), (ay + by) / 2);
+      if (runText) drawTag(runText, (ax + bx) / 2, ay + (dy >= 0 ? gap : -gap), color);
+      if (riseText) drawTag(riseText, bx + (dx >= 0 ? 1 : -1) * (opt.text ? half + fs * 0.7 : gap + fs * 1.6), (ay + by) / 2, color);
     }
 
     /* Level 0: where the laser is pointed, built the way it is set. The rise first,
@@ -747,6 +770,49 @@
       });
     }
     function sign(n) { return n > 0 ? 1 : n < 0 ? -1 : 0; }
+
+    /* Level 1 (Dr. Cole, 2026-12-21): what the student has typed so far, shown on the grid
+       as they type it. Once both y-values are in, an arrow for the rise they make, up or
+       down from the point the leg starts at, with "Rise 5" or "Rise −5" at its tip. Once
+       both x-values are in, an arrow for the run, across from the end of the rise, with
+       "Run 3" at its tip. They are the student's numbers, right or wrong: arrows that do
+       not end on the next point are the feedback. */
+    function arrow(x1, y1, x2, y2, color) {
+      var ang = Math.atan2(y2 - y1, x2 - x1), head = clamp(S.scale * 0.34, 8, 14);
+      ctx.save();
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+      line(x1, y1, x2 - Math.cos(ang) * head * 0.7, y2 - Math.sin(ang) * head * 0.7);
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - Math.cos(ang - 0.45) * head, y2 - Math.sin(ang - 0.45) * head);
+      ctx.lineTo(x2 - Math.cos(ang + 0.45) * head, y2 - Math.sin(ang + 0.45) * head);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    function drawLive() {
+      var v = S.live;
+      if (!v || !S.puzzle || S.shot || S.won || S.review >= 0) return;
+      var leg = S.puzzle.legs[v.leg];
+      if (!leg) return;
+      var A = S.puzzle.nodes[leg.from], color = LEG_COLORS[v.leg % LEG_COLORS.length];
+      var rise = v.rise === null ? 0 : v.rise, run = v.run === null ? 0 : v.run;
+      var ax = sx(A.x), ay = sy(A.y), ty = sy(A.y + rise), tx = sx(A.x + run);
+      var fs = fontPx(), r = nodeR(), place = placer(color);
+      if (v.rise !== null && rise !== 0) arrow(ax, ay, ax, ty, color);
+      if (v.run !== null && run !== 0) arrow(ax, ty, tx, ty, color);
+      if (v.rise !== null) {                 // at the tip, past it; or beside it where that is taken
+        var rt = 'Rise ' + P.fmtNum(rise), rb = tagBox(rt), up = rise >= 0 ? -1 : 1;
+        var off = rise === 0 ? r + rb.h / 2 + 4 : rb.h / 2 + fs * 0.45, away = run > 0 ? -1 : run < 0 ? 1 : (ax > S.size / 2 ? -1 : 1);
+        place(rt, [[ax, ty + up * off], [ax + away * (rb.w / 2 + fs * 0.6), ty + up * rb.h * 0.2], [ax - away * (rb.w / 2 + fs * 0.6), ty + up * rb.h * 0.2], [ax, ty + up * (off + r)],
+          [ax + away * (rb.w / 2 + fs * 0.6), ty - up * rb.h * 1.2], [ax - away * (rb.w / 2 + fs * 0.6), ty - up * rb.h * 1.2]]);   // or a little back from the tip
+      }
+      if (v.run !== null) {
+        var nt = 'Run ' + P.fmtNum(run), nb = tagBox(nt), dir = run >= 0 ? 1 : -1, vert = rise >= 0 ? -1 : 1;
+        var past = nb.w / 2 + fs * 0.6;
+        place(nt, [[tx + dir * past, ty], [tx + dir * (past + r), ty], [tx, ty + vert * (r + nb.h / 2 + 4)], [tx, ty - vert * (r + nb.h / 2 + 4)],
+          [(ax + tx) / 2, ty + vert * (nb.h / 2 + fs * 0.5)], [(ax + tx) / 2, ty - vert * (nb.h / 2 + fs * 0.5)]]);
+      }
+    }
 
     /* The measuring level: the measurement being dragged or the one kept for this leg,
        and the first point of a tap-then-tap measurement. */
@@ -925,6 +991,7 @@
       drawLabels();
       drawMeasure();
       drawAim();
+      drawLive();
       drawEffects();
       ctx.restore();
     }
@@ -1074,7 +1141,7 @@
         S.shot = null; S.lit = []; S.ghost = null; S.review = -1; S.won = false; S.charge = 0;
         S.particles = []; S.rings = []; S.mirrorGlow = {}; S.aim = null; S.active = 0;
         S.sight = []; S.cursor = null; S.hover = '';
-        S.seg = null; S.drag = null; S.anchor = null; S.pointing = null; S.aimDrag = null;
+        S.seg = null; S.drag = null; S.anchor = null; S.pointing = null; S.aimDrag = null; S.live = null;
         fit();
         placeMirrors(); layout(); resize();
       },
@@ -1127,6 +1194,10 @@
         if (S.aimTool && a) canvas.style.cursor = a.step === 'run' ? 'ew-resize' : 'ns-resize';   // which way the next drag goes
       },
       onAim: function (fn) { S.onAim = fn; },
+      /* Level 1: the rise and run typed so far for a leg, as arrows from its first point:
+         { leg, rise, run }, each a whole number or null (not typed yet), or null for none. */
+      setLive: function (v) { S.live = v ? { leg: v.leg, rise: v.rise, run: v.run } : null; },
+      live: function () { return S.live ? { leg: S.live.leg, rise: S.live.rise, run: S.live.run } : null; },   // for tests
       /* For tests: where a grid point is on the canvas, in CSS pixels from its corner. */
       pointAt: function (x, y) { return { x: sx(x), y: sy(y) }; },
       onHover: function (fn) { S.onHover = fn; },

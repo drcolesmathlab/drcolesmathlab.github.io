@@ -442,8 +442,10 @@ Then, manually:
   when wrong, but do not stop a hit); a slope is compared as an exact fraction; and a puzzle
   has at most one horizontal or vertical leg (about 16% each). **A fraction has to be typed
   in simplest form** (asked for on 2026-12-20): `3/2`, not `6/4`; a whole number on its own
-  (`2`, not `6/3` or `2/1`; `0`, not `0/5`); any minus sign on the top (`-3/4`, not `3/-4`,
-  and `-3/-4` is `3/4`). A decimal is accepted only when it is exactly the slope (`1.5`
+  (`2`, not `6/3` or `2/1`; `0`, not `0/5`); one minus sign at most, on the top or on the bottom
+  (`-3/4` and `3/-4` are both accepted since 2026-12-21, because the answer box is a
+  stacked fraction; `-3/-4` is `3/4`). The game never shows a slope back on one line
+  with a slash before a minus sign: slopes are shown stacked. A decimal is accepted only when it is exactly the slope (`1.5`
   for 3/2): `parseSlope` reads it as the exact fraction it names and nothing is rounded
   anywhere, so `0.33` for 1/3 fires and misses, with the note "that decimal is rounded"
   (`slopeCode` returns `'rounded'`). Dr. Cole's rule, 2026-12-21: rounding of any sort is
@@ -512,6 +514,17 @@ Then, manually:
   cancelled for the browser (`touchstart` in `src/board.js`): without that a quick drag
   was also read as a flick to scroll, and the next tap, the one on Fire, was swallowed.
   The other levels still draw the run before the rise. Not yet done: real devices.
+  Each difference on the grid is named: its tag has "Rise" or "Run" over the subtraction
+  (`drawTag` with a title, `src/board.js`).
+- **Level 1 shows the student's own rise and run on the grid as they type** (Dr. Cole,
+  2026-12-21; Level 1 only, Version A). Once both y-values are in the formula, an arrow
+  for the rise they make goes up or down from the point the leg starts at, with "Rise 5"
+  or "Rise −5" at its tip; once both x-values are in, an arrow for the run goes across
+  from the end of the rise, with "Run 3" at its tip (`updateLive` in `src/app.js`,
+  `drawLive` in `src/board.js`). The numbers are whatever the boxes say, right or wrong,
+  so a wrong box shows as arrows that do not end on the next point. Only the leg being
+  worked on is shown, and the arrows go while a shot is in the air, on the result, and
+  under "Show the work".
 - **Slope Laser's regular play fits one screen** (asked for on 2026-12-19: no scrolling
   to see the grid, the formula, Fire and the feedback). `fitScreen()` in `src/app.js`
   gives the grid the height that is left after everything else (`--fit` on `#boardWrap`)

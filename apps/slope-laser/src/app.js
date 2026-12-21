@@ -380,7 +380,6 @@
     switch (f.code) {
       case 'zero': head += 'simplify your slope.'; body = '0 divided by any number is 0. Type 0 on its own.'; break;
       case 'two-negatives': head += 'simplify your slope.'; body = 'A negative divided by a negative is positive. Take off both minus signs' + (n % d === 0 || P.reduce(n, d).d !== d ? ', then reduce.' : '.'); break;
-      case 'minus-bottom': head += 'move the minus sign.'; body = 'Write a negative fraction with its minus sign on the top number, not the bottom' + (f.by > 1 ? ', then reduce.' : '.'); break;
       case 'whole': head += 'simplify your slope.'; body = f.d === 1 ? 'A number over 1 is just that number. Type it on its own.' : P.fmtNum(f.n) + ' divided by ' + P.fmtNum(f.d) + ' is a whole number. Type the whole number.'; break;
       case 'mixed': head += 'write one fraction.'; body = 'Type the slope as one fraction, top over bottom, not as a mixed number.'; break;
       default: head += 'reduce your fraction.'; body = n + ' and ' + d + ' can both be divided by ' + f.by + '. Write the slope in simplest form.';
@@ -479,7 +478,7 @@
     }
     if (leg.state === 'miss') return { cls: 'miss', text: '\u2717 missed', say: 'missed' };
     if (d.complete && t && !d.form.ok) {     // typed, but not in simplest form: Fire waits
-      return { cls: 'slip', text: d.form.code === 'minus-bottom' ? 'sign' : 'reduce', slope: t, say: 'not in simplest form yet, ' + t.say };
+      return { cls: 'slip', text: 'reduce', slope: t, say: 'not in simplest form yet, ' + t.say };
     }
     if (d.complete && t) return { cls: 'armed', text: eq, slope: t, say: 'ready, slope ' + t.say };
     return { cls: 'todo', text: 'to do', say: 'to do' };
@@ -684,6 +683,7 @@
     else if (blocked(firstIncomplete(0))) hint = 'Leg ' + (firstIncomplete(0) + 1) + ' runs into ' + blockerName(firstIncomplete(0)) + '. Move a mirror first.';
     else hint = ready + ' of ' + n + ' slopes ready. Leg ' + (firstIncomplete(0) + 1) + ' ' + stillNeeds(firstIncomplete(0)) + '.';
     $('fireHint').textContent = hint;
+    updateLive();
   }
 
   /* What leg i is waiting for, in a few words. */
@@ -880,7 +880,7 @@
     st.msgOpen = true;
     board.setActive(i);
     board.setReview(st.phase === 'won' || st.legs[i].work ? i : -1);
-    renderChips(); renderCard();
+    renderChips(); renderCard(); updateLive();
     if (st.phase === 'won') {
       board.setSegment(null);
       Array.prototype.forEach.call($('resultList').children, function (li, k) { li.classList.toggle('on', k === i); });
@@ -953,6 +953,20 @@
   function unsplitSlope() {
     onInput('slope', slopeParts(st.entries[st.active].slope).num);
     focusField('slope', true, true);
+  }
+
+  /* Level 1 only (Dr. Cole, 2026-12-21): the grid shows what the formula boxes say as
+     they are filled in. Both y-values in: the rise they make, as an arrow from the point
+     the leg starts at, labelled at its tip ("Rise 5", "Rise −5"). Both x-values in: the
+     run, as an arrow from the end of the rise ("Run 3"). The numbers are the student's
+     own, so a wrong box shows as an arrow that does not reach the next point. */
+  function liveShown() { return !B && !!st.puzzle && st.puzzle.level === 1 && !M() && !A(); }
+  function updateLive() {
+    if (!liveShown() || st.phase === 'won') { board.setLive(null); return; }
+    var e = st.entries[st.active];
+    var y2 = P.parseInteger(e.y2), y1 = P.parseInteger(e.y1), x2 = P.parseInteger(e.x2), x1 = P.parseInteger(e.x1);
+    var rise = y2 !== null && y1 !== null ? y2 - y1 : null, run = x2 !== null && x1 !== null ? x2 - x1 : null;
+    board.setLive(rise === null && run === null ? null : { leg: st.active, rise: rise, run: run });
   }
 
   /* The barrel swings to leg 1's slope as soon as there is one. */

@@ -154,7 +154,8 @@
     if (n === 0) out.code = 'zero';
     else if (neg.test(m[1]) && neg.test(m[2])) out.code = 'two-negatives';
     else if (n % d === 0) { out.code = 'whole'; out.by = d; }
-    else if (d < 0) { out.code = 'minus-bottom'; out.by = gcd(n, d); }
+    // One minus sign may sit on the top or on the bottom: the answer box is a stacked
+    // fraction, where 1 over -3 reads as clearly as -1 over 3 (Dr. Cole, 2026-12-21).
     else if (gcd(n, d) > 1) { out.code = 'reduce'; out.by = gcd(n, d); }
     else return { ok: true };
     return out;
