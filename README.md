@@ -44,6 +44,7 @@ tools/vendor-squares-cubes.js vendors Squares & Cubes Explorer (lifts its inline
 tools/vendor-power-crusher.js vendors Power Crusher (byte-for-byte; file list read from its index.html)
 tools/vendor-scientific-notation-explorer.js  vendors Scientific Notation Explorer (same pattern)
 tools/check-external.js     the no-external-origins gate
+tools/test-slope-laser.js   Slope Laser's own test: puzzle generator, answer checking, contrast
 tools/og-cards.html         card templates
 tools/build-og-cards.js     screenshots them into assets/
 .nojekyll                   stops Jekyll from reinterpreting anything
@@ -429,3 +430,149 @@ Then, manually:
   rendered with Playwright's Chromium and the repo's own Nunito
   (`assets/fonts/nunito-variable.woff2`) injected, because `tools/build-og-cards.js`
   re-renders every card and a Linux box would put the others in a fallback font.
+- **Slope Laser is written here, not vendored.** It has no upstream repo: `apps/slope-laser/`
+  is the source (added 2026-12-18). Classic scripts, Canvas 2D, no libraries, sounds made
+  with Web Audio, and two storage keys, `mathlab.slope-laser.progress` and `.settings`.
+  `src/puzzle.js` holds all the math (generation, parsing a typed slope, checking, where a
+  shot goes) with no DOM in it, and `node tools/test-slope-laser.js` runs it in Node:
+  every accepted answer form, each named mistake, 4,000 generated puzzles per level
+  validated from scratch, and the contrast of every colour pair in its stylesheet. Run it
+  after any change to the app. Design decisions worth knowing before changing it:
+  the beam is aimed by the typed slope alone (the formula boxes are checked and cost a star
+  when wrong, but do not stop a hit); a slope is compared as an exact fraction; and a puzzle
+  has at most one horizontal or vertical leg (about 16% each). **A fraction has to be typed
+  in simplest form** (asked for on 2026-12-20): `3/2`, not `6/4`; a whole number on its own
+  (`2`, not `6/3` or `2/1`; `0`, not `0/5`); any minus sign on the top (`-3/4`, not `3/-4`,
+  and `-3/-4` is `3/4`). A decimal is accepted only when it is exactly the slope (`1.5`
+  for 3/2): `parseSlope` reads it as the exact fraction it names and nothing is rounded
+  anywhere, so `0.33` for 1/3 fires and misses, with the note "that decimal is rounded"
+  (`slopeCode` returns `'rounded'`). Dr. Cole's rule, 2026-12-21: rounding of any sort is
+  not acceptable. A mixed number is not accepted, and
+  "undefined" is unchanged. `slopeForm` in `puzzle.js` decides, and it looks only at how the
+  slope is written, never at whether it is right, so being asked to reduce gives nothing
+  away. A slope that is not in simplest form does not fire: the leg counts as not ready,
+  its tab says "reduce" (or "sign"), and Fire or Enter puts a note on the leg saying what
+  to change (`formNote` in `app.js`). No shot is taken, so no star is lost and no miss is
+  counted. Two display rules were
+  asked for on 2026-12-19 and should stay: every box that takes a substituted value sits
+  inside visible parentheses, and a slope is shown stacked (top, bar, bottom), never with a
+  slash, both while it is typed (`/` in the slope box splits it into two boxes) and wherever
+  the game shows one back. No standards code is cited on
+  its page until Dr. Cole confirms one. Its OG card was rendered the same way as Scientific
+  Notation Explorer's: Playwright's Chromium with the repo's Nunito injected.
+- **Slope Laser's shot is three sounds**, asked for on 2026-12-19: a brief electrical
+  surge as the laser fires (`surge`), a sizzle for as long as the beam is in the air
+  (`Sound.sizzle(true)` at launch, `false` when it lands or dies) and a small glassy
+  tinkle at each mirror (`tinkle`). All in `src/sound.js`, all Web Audio, no files. With
+  reduced motion the board shows the path at once, so `fire()` in `src/app.js` plays the
+  same sounds in order over about a second. iPhone Safari only starts audio inside a tap,
+  so `sound.js` listens for the first touch or key on the page and starts the audio there
+  (`unlock`), and again after the phone has paused it. Nobody has listened to these on a
+  real iPhone yet, and the phone's silent switch mutes Web Audio whatever the page does.
+- **Slope Laser starts with a measuring level** (asked for on 2026-12-19): "Measure",
+  id 0 in both `LEVELS` and Version B's `STAGES` in `src/puzzle.js`, ahead of the formula
+  levels. The student drags on the grid from one point of a leg to the next (or taps the
+  two points); `src/board.js` snaps the tool to whole grid points, draws the run and the
+  rise with a mark per unit, and plays a soft tick (`click` in `src/sound.js`, off with
+  the sound setting) each time the snapped measurement changes. Measuring fills in the
+  rise and the run and nothing else: since 2026-12-20 the student types the slope, rise
+  over run in simplest form, in the same slope box the formula levels use (a measured 6
+  over 4 is typed as 3 over 2), and that typed slope aims the beam. Before then the game
+  wrote the slope itself, unsimplified. `diagnoseMeasure` in `puzzle.js` does the
+  checking: a right slope on a wrong measurement still hits, and costs a star, the same
+  bargain as the formula boxes. The rise and run boxes can be typed in, which is the
+  keyboard and screen-reader path, and the number pad shows in this level now, because
+  there is a slope to type. Coordinates are left off the grid in this level
+  on purpose: counting squares is the point.
+- **Slope Laser's regular play fits one screen** (asked for on 2026-12-19: no scrolling
+  to see the grid, the formula, Fire and the feedback). `fitScreen()` in `src/app.js`
+  gives the grid the height that is left after everything else (`--fit` on `#boardWrap`)
+  and runs again whenever something changes size; the block headed ONE SCREEN in
+  `styles.css` makes everything around the grid small enough for there to be room. On a
+  phone that means: "undefined" becomes a key on the number pad, and the feedback for a
+  miss lies over the pad with a Hide button. It holds from a 390 by 664 phone screen up. It
+  does not hold on a 375 by 548 screen (an iPhone SE with Safari's bars: the grid stays at
+  200 px and the page scrolls about 80 px), inside the site's frame at phone width (the
+  frame is too short, so the page sends phones to "Open full screen"), or with large text
+  on a phone, where 18 point type cannot share the screen with a grid. When changing the
+  layout, add nothing above or below the grid without checking a phone.
+- **Slope Laser's top bar is one row with a menu** (asked for on 2026-12-21, to keep all
+  of play on screen): the title, the level being played (`#levelNow`) and one button in
+  the top right corner (`#menuBtn`). The menu it opens (`#menuDlg`, a `<dialog>` placed in
+  that corner) holds Large text first, then the level buttons (`#levelBtns`), then How to
+  play and Settings. It is the same on every screen and at both text sizes; the phone's
+  level `<select>` and the symbol-only header buttons are gone. Choosing a level or a page
+  closes the menu; Large text switches with the menu left open. A locked stage in Version
+  B says why in the menu (`#menuNote`). The bar runs the full width of the window (the
+  width cap is on `main`, not on `.app`), so the button is in the screen's own corner.
+- **A tablet held sideways** (touch, so the number pad shows beside the grid) gets a
+  two-row pad under Fire with "undefined" as a key, and an open miss note takes the pad's
+  place until Hide or a tap in a box puts it away (`.aim.msg-up`, set in `renderMessage`).
+  Found and fixed on 2026-12-21: before then that size scrolled at the usual text size.
+- **Slope Laser's desktop layout gives the grid the height** (asked for on 2026-12-19).
+  On a wide screen `fitScreen()` puts `wide` on `<html>`: the grid starts right under the
+  header and is as tall as the window allows (up to 960 px), its column is no wider than
+  the grid, the formula column takes the width that leaves (470 to 640 px, `--aim-w`), and
+  the pair sits in the middle of the window. The score row (`#hud`) is moved by the script
+  under Fire, so it costs the grid nothing; where the width is what limits the grid (the
+  site's 1034 px frame) it stays above the grid instead. On a monitor from 1500 by 880 the
+  formula, tabs and Fire are larger. The rules are the `html.wide` blocks in `styles.css`.
+- **Slope Laser has a large-text mode** (added 2026-12-19 for a student who needs 18 point
+  type at the least). **Large text**, the first item in the menu, and the same switch in
+  Settings, puts `large` on `<html>`; the choice is kept in `mathlab.slope-laser.settings`
+  and both versions share it. The rule it keeps: no text under 24 CSS px anywhere, the
+  grid included. How: every `font-size` in `styles.css` is written
+  `max(var(--min-text), <size in rem>)`, and `--min-text` is `0px` normally and `1.5rem`
+  under `html.large`, so write any new size the same way and it is covered. Sizes are in
+  rem so the device's own text size scales them too. Text on the canvas goes through
+  `fontPx()` and `tickPx()` in `src/board.js`, which hold the same floor; the tags on the
+  grid drop their coordinates in this mode. The layout rules for the mode are one block in
+  `styles.css` headed LARGE TEXT.
+- **Large text fits one screen too, on anything bigger than a phone** (asked for on
+  2026-12-21). From 700 px across, `fitScreen()` sizes the grid to the room in large text
+  as it does at the usual size (`html.lfit`), and from 1000 px the grid sits beside the
+  formula (`html.lwide`, formula column 560 to 760 px). The type keeps its 18 point floor;
+  the room comes from the layout: a leg tab is its number and its state (no "m ="), the
+  card's heading is spoken only and its points row names the leg's two points with short
+  names, **the labels y2, y1, x2, x1 sit inside the empty formula boxes** (`.in-l`, hidden
+  by `:placeholder-shown` once a number is typed, so the empty formula reads
+  (y2) - (y1) over (x2) - (x1)), the number pad is two rows, the mission, the hints and
+  the line under Fire are spoken only, and the result shows the work for one leg at a
+  time (the leg whose tab is chosen). Beside the grid the formula column is capped at the
+  window's height (`--aim-h`): if a note is too long, the card scrolls inside itself and
+  the page stays put. Measured at 1366 by 650, 1280 by 720, 1920 by 1080 and four iPad
+  sizes, both versions: nothing is off screen. A phone gets the same compact rows and
+  still scrolls (about 640 px at 390 by 664, down from about 2,270), and lists the
+  points under the grid (`#pointsList`) as before. Two places where a long miss note
+  scrolls inside the card: the site's own 1034 by 643 frame, and (seen once in three runs)
+  a 1024 by 690 screen, an older iPad held sideways, on Version B's four-leg stage, where
+  the tabs take two rows. The formula column is given 700 px when the grid can keep 460
+  (`LARGE_AIM_WANT`, `LARGE_GRID_KEEP`), because at 700 the four tabs fit one row, each
+  point fits one line and "undefined" sits beside the answer. The slope box is one width
+  in large text, wide enough for the word "undefined", so the answer never moves.
+- **Slope Laser has a Version B in the same files** (added 2026-12-19, not linked from the
+  site yet): `apps/slope-laser/index.html?mode=b`. Version A is the game as it was and is
+  the default. Version B is a run of five stages: measuring a straight shot, the same
+  shot with the formula, then a
+  wall in the way and one mirror that the student places on a grid point, then two
+  mirrors, then three; two hits on a stage open the next. It is a mode, not a copy:
+  `app.js` reads the mode once and sets `data-mode` on `<html>`, markup for one version is
+  marked `data-only="a"` or `data-only="b"`, and everything about formulas, slopes, firing
+  and feedback is the same code, so a fix lands in both. What Version B adds is marked
+  "Version B" in each file: walls, sight lines, the fewest-mirrors search and the stage
+  generator in `src/puzzle.js`; walls, dotted sight lines and the placing cursor in
+  `src/board.js`; the mirror list, placing, moving and stage unlocks in `src/app.js`. Its
+  scores are kept apart in `mathlab.slope-laser.progress-b`. Its puzzles promise, and the
+  test checks on every generated puzzle: it cannot be done with fewer mirrors than the
+  stage says; it has plenty of answers (ten mirror spots at the least with one mirror, a
+  dozen layouts with two or three); and the walls ask for slanted legs. That last one was
+  asked for on 2026-12-19 in place of any rule about which legs a student may use: no
+  answer to any puzzle has more than one flat or straight-up leg, and in most puzzles
+  (about 70% with one mirror, 65% with two, 45% with three) no answer has even one. How:
+  `barriers()` lays long walls across the grid, some reaching from one edge and some edge
+  to edge with a window in them; `craft()` then tries places for the laser and target and
+  keeps one where `layouts()`, which counts every answer by how many of its legs are flat
+  or straight up, says the lazy answers are not there. The share is set by
+  `P_ALL_SLANTED` and `MAX_EASY_LEGS` in `src/puzzle.js`. A new three-mirror puzzle takes
+  about 70 ms to make on a laptop, at worst a few hundred.
+  The intent is for the two to become one game later, with Version B as a challenge mode.

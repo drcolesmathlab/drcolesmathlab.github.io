@@ -590,6 +590,117 @@ module.exports = {
         { id: 'limits',      label: 'Limits',       heading: 'Honest limits' },
       ],
     },
+
+    {
+      slug: 'slope-laser',
+      title: 'Slope Laser',
+      subtitle: 'Aim with the slope formula',
+      blurb:
+        'Bounce a laser off mirrors and onto a target. Fill in the slope formula for each ' +
+        'leg of the path, work out the slope, then fire and watch where your numbers ' +
+        'send the beam.',
+      published: true,
+
+      category: 'algebra',
+      dateAdded: '2026-12-18',
+      // Dr. Cole chose Algebra and the Grade 8 tag on 2026-12-18. No standards code is
+      // cited on the page yet (same rule as Scientific Notation Explorer): the likely
+      // fit is CCSS-M 8.F.B.4, to be confirmed against PA Core first.
+      grade: 'Grade 8',
+      tags: ['Slope formula', 'Coordinate plane', 'Rise over run'],
+
+      // Written in this repo, for this site: there is no upstream to vendor from.
+      // Classic scripts, Canvas 2D, no libraries. `node tools/test-slope-laser.js`
+      // checks the puzzle generator, the answer checking and the colour contrast.
+      payload: 'apps/slope-laser/index.html',
+      // Two columns from 880px: the grid (a square as tall as the frame allows) beside
+      // the formula card. The app sizes its own grid to the height it is given (fitScreen
+      // in src/app.js), so a round fits a 645px frame (a 768px Chromebook screen) with no
+      // scrolling. At phone width the site's frame is shorter than that needs: there the
+      // page points to "Open full screen".
+      frame: { height: 'clamp(640px, 84vh, 960px)' },
+
+      // progress-b belongs to Version B (apps/slope-laser/index.html?mode=b), which is in the
+      // repo but not linked from the site yet.
+      storageKeys: ['mathlab.slope-laser.progress', 'mathlab.slope-laser.progress-b', 'mathlab.slope-laser.settings'],
+      thirdParty: [],
+
+      // Tested 2026-12-18 in headless Chromium: axe (WCAG 2.1 A/AA + best practice) on the
+      // start, a missed shot, the result and both dialogs, at 1280 and 375 px; and a
+      // keyboard-only round (Tab, Enter, arrows) through a miss and a hit.
+      // Large text, 2026-12-19, same browser: every piece of text measured at 24 px or
+      // more and checked for clipping, overlap and sideways scroll on 208 screens (eight
+      // sizes from 375 px to 1920 px, both versions), again with the device text size at
+      // 125% and 150%; axe with large text on. The text on the grid was checked by eye.
+      // Measure level and the one-screen layout, 2026-12-19, same browser: axe on five
+      // Measure screens; dragging, tapping and typing a measurement; and 208 screens
+      // measured for anything below the bottom edge (it fits except at 375x548).
+      // The menu and one-screen large text, 2026-12-21, same browser: the menu opened,
+      // used by mouse and by keyboard and checked with axe at five sizes in both text
+      // sizes; 286 screens measured at each text size (eleven sizes, both versions).
+      a11y: {
+        keyboard: 'full',
+        liveRegion: true,
+        notes:
+          'every control is a real button or text box, so the whole game works from the ' +
+          'keyboard: Tab moves through the leg tabs, the boxes and Fire, Enter moves ' +
+          'to the next empty box, then the next leg, then Fire, and the up and down arrows ' +
+          'move between the top and bottom rows of the fraction. A slope typed as a ' +
+          'fraction is shown stacked, in two boxes, with the spoken name "3 over 2". A ' +
+          'fraction that is not in simplest form holds the shot: the leg tab and the line ' +
+          'under Fire say so, and a note saying what to change is shown and announced. The ' +
+          'parentheses around each formula box are decoration and are not read. Each box has a spoken ' +
+          'name, the grid carries a text description listing every point and its ' +
+          'coordinates, and every shot is announced in words through a live region: which ' +
+          'leg hit, which missed, which way the beam was off and what to check. Hits and ' +
+          'misses are marked with ✓ and ✗ and with text as well as colour, the leg colours ' +
+          'are backed by numbers and names, nothing is timed, and reduced motion (from ' +
+          'your system or from Settings) shows the beam all at once with no sparks or ' +
+          'shake. An on-screen number pad covers touch screens and classroom boards. The ' +
+          'Measure level is played by dragging on the grid, or tapping two points, and ' +
+          'can be done without either: the rise and the run have their own boxes to type ' +
+          'in, and each measurement is announced in words. The slope is then typed, as in ' +
+          'the other levels. On a phone the feedback for a ' +
+          'miss lies over the number pad until Hide or a box is tapped, and the leg tab ' +
+          'brings it back. The level buttons, Large text, How to play and Settings are ' +
+          'in one menu, opened by the Menu button in the top right corner: it is a dialog ' +
+          'that takes focus, closes with Escape and hands focus back to its button. A ' +
+          'Large text switch, the first item in that menu, and in Settings, makes every word and ' +
+          'number at least 18 point (24 px), on the grid as well, and is remembered. Sizes ' +
+          'follow the text size set on the device, so a larger setting there makes them ' +
+          'larger again. With large text on, the tags on the grid show names only and the ' +
+          'card gives the coordinates of the leg being worked on, the labels of the four ' +
+          'formula boxes are shown inside the boxes until a number is typed (each box ' +
+          'keeps its spoken name), and on a phone a four-quadrant grid ' +
+          'numbers every fourth line. The ' +
+          'gaps: the grid is a canvas, so a screen reader gets the points and the result ' +
+          'of each shot in words but cannot explore the picture itself, which is where ' +
+          '“too steep” is actually seen. With Show coordinates turned off the points are ' +
+          'meant to be read from the picture, and the grid’s description still lists ' +
+          'them. And it has been checked with automated tests (axe) and a keyboard-only ' +
+          'round in one browser, not yet with a real screen reader. Large text has been ' +
+          'measured and looked at in that one browser, not yet tried by a student with ' +
+          'low vision, with a screen magnifier, or on a real device. With large text on, ' +
+          'a round fits on one screen on a laptop, a tablet and a classroom board; on a ' +
+          'phone it does not, and the page scrolls.',
+      },
+
+      og: {
+        title: "Slope Laser — Dr. Cole's Math Lab",
+        description:
+          'Aim a laser off mirrors and onto a target by completing the slope formula for ' +
+          'each leg of its path. Playable in the browser, no sign-up.',
+      },
+
+      sections: [
+        { id: 'play',          label: 'Play',       heading: 'Play it here' },
+        { id: 'how-to-play',   label: 'How to play', heading: 'How to play' },
+        { id: 'rules-scoring', label: 'Scoring',    heading: 'Rules and scoring' },
+        { id: 'skills',        label: 'Skills',     heading: 'What it teaches' },
+        { id: 'tips',          label: 'Tips',       heading: 'Tips' },
+        { id: 'limits',        label: 'Limits',     heading: 'Honest limits' },
+      ],
+    },
   ],
 
   /*

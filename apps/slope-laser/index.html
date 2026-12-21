@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slope Laser — Dr. Cole's Math Lab</title>
+<meta name="description" content="Aim a laser off mirrors and onto a target by finding the slope between each pair of points.">
+<meta name="theme-color" content="#050610">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<!-- One page, two versions. Version A is the default. Version B (walls, and mirrors the
+     student places) is index.html?mode=b; app.js sets data-mode on <html>, and anything
+     marked data-only="a" or data-only="b" shows in that version alone. -->
+<a class="skip" href="#main">Skip to the game</a>
+<div class="app">
+
+  <header class="bar">
+    <div class="title">
+      <span class="wordmark"><b>Dr. Cole&rsquo;s</b> Math Lab</span>
+      <h1>Slope Laser</h1>
+      <span class="mode-tag" data-only="b">Version B</span>
+    </div>
+    <!-- The level being played, and one button for everything else. The level buttons,
+         Large text, How to play and Settings are all in the menu it opens (asked for on
+         2026-12-21), so the top of the screen is one short row on every device. -->
+    <p class="now" id="levelNow"><span class="sr-only">Playing: </span><span id="levelNowText"></span></p>
+    <button type="button" class="btn menu-btn" id="menuBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="menuDlg"><span class="menu-ico" aria-hidden="true"><i></i><i></i><i></i></span><span class="menu-txt">Menu</span></button>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="play">
+
+      <!-- ============================ THE GRID ============================ -->
+      <section class="stage" aria-labelledby="stageH">
+        <h2 class="sr-only" id="stageH">The grid</h2>
+        <div class="hud" id="hud">
+          <p class="stat"><span class="stat-k">Hits</span> <span class="stat-v" id="hudHits">0</span></p>
+          <p class="stat"><span class="stat-k">Streak</span> <span class="stat-v" id="hudStreak">0</span></p>
+          <p class="stat"><span class="stat-k">Best</span> <span class="stat-v" id="hudBest">0</span></p>
+          <p class="stat"><span class="stat-k">Shots</span> <span class="stat-v" id="hudShots">0</span></p>
+          <button type="button" class="btn" id="newBtn">New<span class="btn-txt"> puzzle</span></button>
+        </div>
+        <div class="board-wrap" id="boardWrap">
+          <canvas id="board" role="img" aria-label="Coordinate grid"></canvas>
+          <div class="banner" id="banner" aria-hidden="true" hidden>
+            <span class="banner-main" id="bannerMain"></span>
+            <span class="banner-stars" id="bannerStars"></span>
+            <span class="banner-sub" id="bannerSub"></span>
+          </div>
+        </div>
+        <!-- Large text only: the points and their coordinates as a list, since name tags
+             that big cannot also carry coordinates without covering the grid. -->
+        <ul class="points-list" id="pointsList" aria-label="Points on the grid" hidden></ul>
+      </section>
+
+      <!-- ============================ AIMING ============================== -->
+      <section class="aim" id="aim" aria-labelledby="aimH">
+        <h2 class="sr-only" id="aimH">Aim the laser</h2>
+        <p class="mission" id="mission"></p>
+
+        <!-- Version B: the mirrors the student places. Hidden in Version A. -->
+        <div class="tray" id="tray" hidden>
+          <h3 class="tray-h" id="trayH">Mirrors</h3>
+          <div class="tray-list" id="trayList" role="group" aria-labelledby="trayH"></div>
+          <p class="hint" id="trayHint"></p>
+        </div>
+
+        <ol class="chips" id="legChips" aria-label="Legs of the path"></ol>
+
+        <div class="card" id="legCard">
+          <div class="card-head">
+            <h3 id="legTitle" tabindex="-1"></h3>
+            <p class="f-ref"><span class="sr-only">Slope formula: m equals y 2 minus y 1, over x 2 minus x 1.</span><span aria-hidden="true"><i>m</i> = <span class="f-ref-frac"><span>y<sub>2</sub> &minus; y<sub>1</sub></span><span>x<sub>2</sub> &minus; x<sub>1</sub></span></span></span></p>
+          </div>
+          <dl class="points">
+            <div class="pt">
+              <dt><span class="sub-xy">(x<sub>1</sub>, y<sub>1</sub>)</span> <span id="pt1Name"></span></dt>
+              <dd id="pt1Coord"></dd>
+            </div>
+            <div class="pt">
+              <dt><span class="sub-xy">(x<sub>2</sub>, y<sub>2</sub>)</span> <span id="pt2Name"></span></dt>
+              <dd id="pt2Coord"></dd>
+            </div>
+          </dl>
+          <p class="hint" id="pointsNote" hidden>Coordinates are hidden. Read each point from the grid.</p>
+
+          <!-- The measuring level: no coordinates and no formula boxes. The student drags
+               on the grid from one end of the leg to the other, and the tool fills in the
+               rise and the run (they can be typed as well, which is the keyboard's way).
+               The slope made from them is the student's to type, in simplest form. -->
+          <div class="measure" id="measure" hidden>
+            <p class="measure-how" id="measureHow"></p>
+          </div>
+
+          <!-- The slope formula, as boxes. Each box keeps its label (y2, y1 above the
+               bar; x2, x1 below it) after it is filled in, and has its own spoken name.
+               Every box sits inside printed parentheses, because that is how a value is
+               substituted: (3) - (-2), never 3 - -2 (Dr. Cole, 2026-12-19). -->
+          <div class="formula" id="formula" role="group" aria-labelledby="legTitle">
+            <!-- Shown in the measuring level in place of the formula boxes: rise over run. -->
+            <span class="f-part f-meas">
+              <i class="f-m" aria-hidden="true">m</i><span class="f-eq" aria-hidden="true">=</span>
+              <span class="frac">
+                <span class="frac-row top">
+                  <span class="cell"><span class="cell-l cell-word" aria-hidden="true">rise</span>
+                    <input class="box" id="inRise" data-field="rise" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off"
+                           spellcheck="false" maxlength="3" aria-label="Rise, top box"></span>
+                </span>
+                <span class="frac-bar" aria-hidden="true"></span>
+                <span class="frac-row bottom">
+                  <span class="cell">
+                    <input class="box" id="inRun" data-field="run" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off"
+                           spellcheck="false" maxlength="3" aria-label="Run, bottom box"><span class="cell-l cell-word" aria-hidden="true">run</span></span>
+                </span>
+              </span>
+            </span>
+            <span class="f-part f-sub">
+              <i class="f-m" aria-hidden="true">m</i><span class="f-eq" aria-hidden="true">=</span>
+              <span class="frac">
+                <span class="frac-row top">
+                  <span class="cell"><span class="cell-l" aria-hidden="true">y<sub>2</sub></span>
+                    <span class="sub-in"><span class="paren" aria-hidden="true">(</span><input class="box" id="inY2" data-field="y2" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
+                           spellcheck="false" maxlength="3" placeholder=" " aria-label="y 2, top left box"><span class="in-l" aria-hidden="true"><span>y<sub>2</sub></span></span><span class="paren" aria-hidden="true">)</span></span></span>
+                  <span class="f-op" aria-hidden="true">&minus;</span>
+                  <span class="cell"><span class="cell-l" aria-hidden="true">y<sub>1</sub></span>
+                    <span class="sub-in"><span class="paren" aria-hidden="true">(</span><input class="box" id="inY1" data-field="y1" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
+                           spellcheck="false" maxlength="3" placeholder=" " aria-label="y 1, top right box"><span class="in-l" aria-hidden="true"><span>y<sub>1</sub></span></span><span class="paren" aria-hidden="true">)</span></span></span>
+                </span>
+                <span class="frac-bar" aria-hidden="true"></span>
+                <span class="frac-row bottom">
+                  <span class="cell">
+                    <span class="sub-in"><span class="paren" aria-hidden="true">(</span><input class="box" id="inX2" data-field="x2" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
+                           spellcheck="false" maxlength="3" placeholder=" " aria-label="x 2, bottom left box"><span class="in-l" aria-hidden="true"><span>x<sub>2</sub></span></span><span class="paren" aria-hidden="true">)</span></span><span class="cell-l" aria-hidden="true">x<sub>2</sub></span></span>
+                  <span class="f-op" aria-hidden="true">&minus;</span>
+                  <span class="cell">
+                    <span class="sub-in"><span class="paren" aria-hidden="true">(</span><input class="box" id="inX1" data-field="x1" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
+                           spellcheck="false" maxlength="3" placeholder=" " aria-label="x 1, bottom right box"><span class="in-l" aria-hidden="true"><span>x<sub>1</sub></span></span><span class="paren" aria-hidden="true">)</span></span><span class="cell-l" aria-hidden="true">x<sub>1</sub></span></span>
+                </span>
+              </span>
+            </span>
+            <span class="f-part f-answer">
+              <span class="f-eq" aria-hidden="true">=</span>
+              <!-- One box for a whole number. Typing / turns it into a stacked fraction:
+                   what was typed goes on top and a second box opens underneath. Nothing
+                   else shares this column, so its bar sits level with the formula's bar
+                   and both equals signs. -->
+              <span class="answer">
+                <span class="slope" id="slopeField">
+                  <input class="box box-slope" id="inSlope" data-field="slope" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
+                         spellcheck="false" maxlength="12" placeholder="slope" aria-label="Slope" aria-describedby="slopeHelp">
+                  <span class="frac-bar" id="slopeBar" aria-hidden="true" hidden></span>
+                  <input class="box box-slope" id="inSlopeD" data-field="slopeD" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
+                         spellcheck="false" maxlength="4" aria-label="Slope, bottom number" hidden>
+                </span>
+              </span>
+            </span>
+            <!-- "undefined" has a line of its own under the formula (beside it in a short
+                 frame), so it never moves the answer. -->
+            <span class="undef-row">
+              <span class="undef-ask" id="undefAsk">If the bottom is 0, the slope is</span>
+              <button type="button" class="btn undef" id="undefBtn" aria-pressed="false" aria-describedby="undefAsk">undefined</button>
+            </span>
+          </div>
+          <p class="hint" id="slopeHelp">A whole number, or a fraction in simplest form. Type <kbd>/</kbd> for the fraction bar.</p>
+          <p class="hint" id="measureHelp" hidden>Up and right are positive, down and left are negative. You can also tap one point, then the other, or type the two numbers. Then type the slope in simplest form: <kbd>/</kbd> makes the fraction bar.</p>
+
+          <!-- Where the grid is stacked on top of the formula (a phone), this sits over the
+               number pad instead of pushing the page longer, and Hide puts it away. -->
+          <div class="leg-msg" id="legMsg" hidden>
+            <button type="button" class="btn msg-x" id="msgHide">Hide</button>
+            <p class="leg-msg-head" id="legMsgHead"></p>
+            <p class="leg-msg-body" id="legMsgBody"></p>
+            <button type="button" class="btn ghost" id="workBtn" hidden>Show the work</button>
+            <p class="work" id="workOut" hidden></p>
+          </div>
+        </div>
+
+        <div class="fire-row" id="fireRow">
+          <button type="button" class="fire" id="fireBtn" aria-disabled="true" aria-describedby="fireHint">
+            <span class="fire-label">Fire laser</span>
+          </button>
+          <p class="fire-hint" id="fireHint"></p>
+        </div>
+
+        <!-- ============================ RESULT ============================ -->
+        <div class="result" id="result" hidden>
+          <div class="result-head">
+            <h3 id="resultH" tabindex="-1"></h3>
+            <p class="result-stars" id="resultStars" role="img"></p>
+          </div>
+          <p class="lede" id="resultNote"></p>
+          <ol class="worked" id="resultList"></ol>
+          <p class="hint" id="resultHint">Choose a leg above to see its work, and its rise and run on the grid.</p>
+          <div class="fire-row">
+            <button type="button" class="fire ready" id="nextBtn"><span class="fire-label">Next puzzle</span></button>
+          </div>
+        </div>
+
+        <div class="keypad" id="keypad" role="group" aria-label="Number pad" hidden></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ============================== THE MENU ============================= -->
+  <!-- Opens from the button in the top right corner. Large text comes first, so the
+       student who needs it meets it before anything else there is to read. -->
+  <dialog class="dlg menu" id="menuDlg" aria-labelledby="menuH">
+    <div class="dlg-head">
+      <h2 id="menuH">Menu</h2>
+      <button type="button" class="btn" data-close>Close</button>
+    </div>
+    <button type="button" class="btn large-btn menu-item" id="largeBtn" aria-pressed="false" aria-describedby="largeBtnNote"><span class="large-aa" aria-hidden="true">A<b>A</b></span> <span>Large text</span><span class="menu-state" id="largeBtnState" aria-hidden="true">Off</span></button>
+    <p class="sr-only" id="largeBtnNote">Every word and number at least 18 point, on the grid too.</p>
+    <h3 class="menu-h" id="levelsH">Level</h3>
+    <div class="levels" id="levelBtns" role="group" aria-labelledby="levelsH">
+      <button type="button" class="lvl" data-level="0" aria-pressed="false"><span class="lvl-n">Measure</span><span class="lvl-d">Rise and run</span></button>
+      <button type="button" class="lvl" data-level="1" aria-pressed="false"><span class="lvl-n">Level 1</span><span class="lvl-d">1 mirror</span></button>
+      <button type="button" class="lvl" data-level="2" aria-pressed="false"><span class="lvl-n">Level 2</span><span class="lvl-d">2 mirrors</span></button>
+      <button type="button" class="lvl" data-level="3" aria-pressed="false"><span class="lvl-n">Level 3</span><span class="lvl-d">3 mirrors</span></button>
+    </div>
+    <p class="hint menu-note" id="menuNote" role="status" hidden></p>
+    <div class="menu-more">
+      <button type="button" class="btn menu-item" id="howBtn" aria-haspopup="dialog">How to play</button>
+      <button type="button" class="btn menu-item" id="settingsBtn" aria-haspopup="dialog">Settings</button>
+    </div>
+  </dialog>
+
+  <!-- ============================== DIALOGS ============================== -->
+  <dialog class="dlg" id="howDlg" aria-labelledby="howH">
+    <div class="dlg-head">
+      <h2 id="howH">How to play</h2>
+      <button type="button" class="btn" data-close>Close</button>
+    </div>
+    <ol class="how">
+      <li data-only="a"><b>Read the path.</b> The beam has to leave the laser, bounce off every mirror in order
+        (A, then B, then C) and end on the target. Each stretch between two points is a <b>leg</b>.</li>
+      <li data-only="b"><b>Stage 1 is a straight shot.</b> Nothing is in the way, so there is one
+        <b>leg</b>: from the laser to the target.</li>
+      <li data-only="b"><b>From Stage 2, a wall is in the way, and you place the mirrors.</b> Choose a mirror
+        in the list, then a grid point. Dotted lines show the path the beam would take, and a
+        cross marks any spot where a wall cuts it. Move a mirror until every leg is clear. The beam
+        visits the mirrors in order: A, then B, then C.</li>
+      <li><b>Start by measuring.</b> On the first level, <b>Measure</b>, drag on the grid from one end
+        of a leg to the other. The tool counts the <b>run</b> (across) and the <b>rise</b> (up or down)
+        in whole grid squares. Tapping one point and then the other works too. Then type the slope,
+        rise over run, in simplest form.</li>
+      <li><b>Fill in the slope formula for each leg.</b> Put the two points&rsquo; y-values on top and
+        their x-values underneath:
+        <span class="how-formula"><i>m</i> = (y<sub>2</sub> &minus; y<sub>1</sub>) / (x<sub>2</sub> &minus; x<sub>1</sub>)</span>
+        Either point can be point 2, as long as the top and the bottom use the same order.
+        Each number goes inside its own parentheses, so a negative keeps its sign:
+        <span class="mono">(3) &minus; (&minus;2)</span>.</li>
+      <li><b>Work out the slope</b> and type it: a whole number, or a fraction. For a fraction, type
+        the top, then <kbd>/</kbd> for the bar, then the bottom. <b>A fraction has to be in simplest
+        form</b>, with any minus sign on top: 6 over 4 is typed as 3 over 2, and 6 over 3 as 2. Fire
+        waits until it is, and tells you what to change; it does not count against you.
+        A decimal counts only when it is exact, never rounded: 1.5 for 3 over 2, but not 0.33 for 1 over 3.
+        A leg that goes straight up or down has a 0 on the bottom, so its slope is <b>undefined</b>.</li>
+      <li><b>Fire.</b> The laser follows your slopes. A wrong slope sends the beam off course, and the
+        game shows you which leg to look at. Fix it and fire again, as many times as you need.</li>
+    </ol>
+    <p class="hint"><b>Stars:</b> three for a hit on the first shot, two on the second, one after that.
+      A hit with a mistake in the formula boxes is two stars at most. Your streak counts three-star hits in a row.</p>
+    <p class="hint" data-only="b"><b>Stages:</b> two hits on a stage open the next one, which needs one more
+      mirror. Moving a mirror clears only the two legs that touch it.</p>
+  </dialog>
+
+  <dialog class="dlg" id="settingsDlg" aria-labelledby="settingsH">
+    <div class="dlg-head">
+      <h2 id="settingsH">Settings</h2>
+      <button type="button" class="btn" data-close>Close</button>
+    </div>
+    <div class="toggles">
+      <label class="toggle"><input type="checkbox" id="setLarge" aria-describedby="largeNote"> <span>Large text</span></label>
+      <p class="hint tight" id="largeNote">Every word and number at least 18 point, on the grid too.</p>
+      <label class="toggle"><input type="checkbox" id="setSound"> <span>Sound</span></label>
+      <label class="toggle"><input type="checkbox" id="setMotion" aria-describedby="motionNote"> <span>Reduced motion</span></label>
+      <p class="hint tight" id="motionNote">The beam appears all at once, with no sparks or shake.</p>
+      <label class="toggle"><input type="checkbox" id="setCoords" aria-describedby="coordsNote"> <span>Show coordinates</span></label>
+      <p class="hint tight" id="coordsNote">Turn this off to read each point from the grid yourself.</p>
+      <label class="toggle"><input type="checkbox" id="setKeypad" aria-describedby="keypadNote"> <span>On-screen number pad</span></label>
+      <p class="hint tight" id="keypadNote">For touch screens and classroom boards with no keyboard.</p>
+      <label class="toggle" data-only="b"><input type="checkbox" id="setUnlock" aria-describedby="unlockNote"> <span>Open every stage</span></label>
+      <p class="hint tight" id="unlockNote" data-only="b">Skip the two hits that normally open the next stage.</p>
+    </div>
+    <p class="hint">Every result is shown on screen too, so sound is never the only signal.</p>
+  </dialog>
+</div>
+
+<p class="sr-only" id="announce" aria-live="polite"></p>
+
+<script src="src/puzzle.js"></script>
+<script src="src/store.js"></script>
+<script src="src/sound.js"></script>
+<script src="src/board.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>

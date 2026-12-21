@@ -112,6 +112,16 @@ Changes from upstream:
 The monospace font stack is deliberately kept — it aligns the equation ledger into
 columns, which is the whole point of the column method the app teaches.
 
+### Slope Laser — `apps/slope-laser/`
+
+Original work by Dr. Cole, written in this repository for this site (there is no separate
+upstream project).
+
+No third-party code at all. The grid, laser, mirrors, target and beam are drawn with
+Canvas 2D from scratch, every sound is synthesised with the Web Audio API, and there is
+not a single image or audio file in the payload. The only fonts are the site's own, injected
+into its stylesheet as described above.
+
 ---
 
 ## This site

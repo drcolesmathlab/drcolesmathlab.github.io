@@ -1,0 +1,993 @@
+/*
+ * board.js — the coordinate grid: the laser, the mirrors, the target and the beam.
+ *
+ * Canvas 2D, drawn from scratch every frame. The board knows nothing about answers:
+ * app.js hands it a list of beam segments (from puzzle.js's shotPlan) and it animates
+ * them, calling back at each bounce, at the target or at a miss.
+ *
+ * World coordinates are the puzzle's own (x right, y up). The canvas shows the grid
+ * plus EDGE units of margin on every side, which is where the axis numbers sit and
+ * where a missed beam leaves the board.
+ *
+ * Version B adds three things, all of them idle in Version A: walls, dotted sight
+ * lines along the planned path (marked where a wall cuts one), and a cursor for
+ * putting a mirror down on a grid point.
+ */
+(function (SL) {
+  'use strict';
+
+  var EDGE = 0.7;
+  /* One colour per leg, shared with the leg tabs so a beam and its formula match.
+     Colour is never the only signal: legs are also numbered and named. */
+  var LEG_COLORS = ['#00d4ff', '#ffcc00', '#c77dff', '#ff9500'];
+  var CONFETTI = ['#00d4ff', '#00ff7f', '#ffcc00', '#ff3355', '#bb55ff', '#ff9500', '#ffffff'];
+  var SANS = "Nunito, 'Avenir Next', 'Segoe UI', sans-serif";
+  var MONO = "'Space Mono', 'SF Mono', Consolas, monospace";
+  var TAU = Math.PI * 2;
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function unit(x, y) { var l = Math.sqrt(x * x + y * y) || 1; return { x: x / l, y: y / l }; }
+
+  function create(canvas) {
+    var ctx = canvas.getContext('2d');
+    var P = SL.Puzzle;
+    var S = {
+      puzzle: null, size: 0, dpr: 1, scale: 1, lo: 0, hi: 1,
+      active: -1, aim: null, aimNow: -Math.PI / 4,
+      showCoords: true, reduced: false,
+      shot: null, lit: [], ghost: null, review: -1, won: false, charge: 0,
+      particles: [], rings: [], shake: 0, flash: 0, flashColor: '#ffffff',
+      mirrors: {}, mirrorGlow: {}, labels: [],
+      sight: [], cursor: null, placing: false, onCell: null, onHover: null, hover: '',
+      // the measuring level: is the tool on, the measurement on show, a drag under way,
+      // and the first of two taps (for measuring without dragging)
+      measure: false, seg: null, drag: null, anchor: null, onMeasure: null,
+      large: false, root: 16, edge: EDGE,
+      t: 0, last: 0, onPick: null
+    };
+
+    function sx(x) { return (x - S.lo) * S.scale; }
+    function sy(y) { return (S.hi - y) * S.scale; }
+    function nodeR() { return clamp(S.scale * 0.4, 8, 22); }
+    /* Text on the canvas follows the page's root size (so a device's text-size setting
+       scales it), and in large-text mode none of it is under 18 point (1.5rem). */
+    function textMin() { return S.large ? 1.5 * S.root : 0; }
+    function fontPx() { return Math.max(textMin(), clamp(S.size / 36, 11, 19) * S.root / 16); }
+    function tickPx() { return Math.max(textMin(), clamp(S.scale * 0.4, 9, 15) * S.root / 16); }
+
+    /* The margin round the grid, then the scale. In Quadrant I the axis numbers sit in
+       the margin, so bigger numbers need a wider one. */
+    function fit() {
+      var p = S.puzzle, span = p.max - p.min;
+      S.root = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+      S.edge = EDGE;
+      S.lo = p.min - EDGE; S.hi = p.max + EDGE;
+      if (!S.size) return;
+      S.scale = S.size / (S.hi - S.lo);
+      var room = tickPx() * 1.7;
+      if (p.min >= 0 && room > EDGE * S.scale && S.size > room * 3) {
+        S.edge = Math.min(3, room * span / (S.size - 2 * room));
+        S.lo = p.min - S.edge; S.hi = p.max + S.edge;
+        S.scale = S.size / (S.hi - S.lo);
+      }
+    }
+
+    /* ── geometry that depends on the puzzle or the size ─────────────────── */
+
+    /* Each mirror is turned so the true path really does reflect off it: its normal
+       bisects the way back to the last point and the way on to the next. */
+    function placeMirrors() {
+      S.mirrors = {};
+      var n = S.puzzle.nodes;
+      for (var i = 1; i < n.length - 1; i++) {
+        var a = unit(n[i - 1].x - n[i].x, n[i - 1].y - n[i].y);
+        var b = unit(n[i + 1].x - n[i].x, n[i + 1].y - n[i].y);
+        var nm = unit(a.x + b.x, a.y + b.y);
+        // A student can put a mirror in a straight line between its neighbours, where
+        // there is no turn to bisect. Stand it across the path.
+        if (Math.abs(a.x + b.x) < 1e-9 && Math.abs(a.y + b.y) < 1e-9) nm = { x: -a.y, y: a.x };
+        S.mirrors[i] = { nx: nm.x, ny: -nm.y, tx: -nm.y, ty: -nm.x };   // screen space (y down)
+      }
+    }
+    function mirrorHalf() { return clamp(S.scale * 0.62, 12, 30); }
+
+    function labelText(node) {
+      return {
+        name: node.short,
+        // In large text a tag carries the name only; app.js lists the coordinates under the grid.
+        // On a small grid (a phone) too: the card under it gives the two points of the leg.
+        coords: S.showCoords && !S.large && S.size >= 300 ? '(' + P.fmtNum(node.x) + ', ' + P.fmtNum(node.y) + ')' : ''
+      };
+    }
+
+    function rectHitsSeg(r, x1, y1, x2, y2) {       // Liang–Barsky
+      var dx = x2 - x1, dy = y2 - y1, t0 = 0, t1 = 1;
+      var p = [-dx, dx, -dy, dy], q = [x1 - r.x, r.x + r.w - x1, y1 - r.y, r.y + r.h - y1];
+      for (var i = 0; i < 4; i++) {
+        if (p[i] === 0) { if (q[i] < 0) return false; continue; }
+        var t = q[i] / p[i];
+        if (p[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+        else { if (t < t0) return false; if (t < t1) t1 = t; }
+      }
+      return true;
+    }
+    function wallRect(w) {
+      return { x: sx(w.x0), y: sy(w.y1), w: (w.x1 - w.x0) * S.scale, h: (w.y1 - w.y0) * S.scale };
+    }
+    function rectsOverlap(a, b) {
+      return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    }
+
+    /* Put each name tag where it is out of the beam's way: start on the side facing
+       away from the path and take the nearest spot that is on the board and clear. */
+    function layout() {
+      S.labels = [];
+      if (!S.puzzle || !S.size) return;
+      var nodes = S.puzzle.nodes, fs = fontPx(), r = nodeR(), half = mirrorHalf();
+      var order = [0, nodes.length - 1];
+      for (var m = 1; m < nodes.length - 1; m++) order.push(m);
+
+      order.forEach(function (i) {
+        var node = nodes[i], txt = labelText(node);
+        ctx.font = '800 ' + fs + 'px ' + SANS;
+        var wName = ctx.measureText(txt.name).width;
+        ctx.font = 'bold ' + fs + 'px ' + MONO;
+        var wNum = txt.coords ? ctx.measureText(txt.coords).width + fs * 0.4 : 0;
+        var w = wName + wNum + fs * 0.9, h = fs * 1.55;
+        var cx = sx(node.x), cy = sy(node.y);
+
+        var pref;
+        if (node.kind === 'mirror') pref = { x: -S.mirrors[i].nx, y: -S.mirrors[i].ny };
+        else {
+          var other = nodes[node.kind === 'laser' ? 1 : i - 1];
+          pref = unit(node.x - other.x, -(node.y - other.y));
+        }
+        var base = Math.atan2(pref.y, pref.x), best = null;
+        for (var k = 0; k < 16; k++) {
+          var turn = Math.ceil(k / 2) * (TAU / 16) * (k % 2 ? 1 : -1);
+          var ang = base + turn, c = Math.cos(ang), s = Math.sin(ang);
+          var reach = node.kind === 'mirror' ? 9 + half * Math.abs(c * S.mirrors[i].tx + s * S.mirrors[i].ty) : r + 7;
+          var rect = { x: cx + c * (reach + w / 2) - w / 2, y: cy + s * (reach + h / 2) - h / 2, w: w, h: h };
+          var cost = Math.abs(turn) / Math.PI * 30;
+          var over = Math.max(0, 3 - rect.x) + Math.max(0, rect.x + w - (S.size - 3)) +
+                     Math.max(0, 3 - rect.y) + Math.max(0, rect.y + h - (S.size - 3));
+          if (over > 0) cost += 1000 + over;
+          var pad = { x: rect.x - 4, y: rect.y - 4, w: w + 8, h: h + 8 }, j;
+          for (j = 0; j < S.labels.length; j++) if (rectsOverlap(pad, S.labels[j].rect)) cost += 200;
+          for (j = 0; j < S.puzzle.legs.length; j++) {
+            var A = nodes[S.puzzle.legs[j].from], B = nodes[S.puzzle.legs[j].to];
+            if (rectHitsSeg(pad, sx(A.x), sy(A.y), sx(B.x), sy(B.y))) cost += 60;
+          }
+          for (j = 0; j < nodes.length; j++) {
+            if (j === i) continue;
+            var ox = sx(nodes[j].x), oy = sy(nodes[j].y), rr = Math.max(r, half) + 2;
+            if (rectsOverlap(pad, { x: ox - rr, y: oy - rr, w: rr * 2, h: rr * 2 })) cost += 120;
+          }
+          var walls = S.puzzle.walls || [];
+          for (j = 0; j < walls.length; j++) {
+            var wr = wallRect(walls[j]);
+            if (rectsOverlap(pad, wr)) cost += 45;
+          }
+          for (j = 0; j < S.sight.length; j++) {         // keep off the cross that marks a cut leg
+            var cut = S.sight[j].hit;
+            if (cut && rectsOverlap(pad, { x: sx(cut.x) - 9, y: sy(cut.y) - 9, w: 18, h: 18 })) cost += 90;
+          }
+          // Prefer not to sit on the axis numbers (the strips under and left of the axes).
+          var tick = tickPx(), ax0 = sx(0), ay0 = sy(0);
+          if (rectsOverlap(rect, { x: 0, y: ay0 + 2, w: S.size, h: tick * 1.7 })) cost += 22;
+          if (rectsOverlap(rect, { x: ax0 - tick * 2.4, y: 0, w: tick * 2.4 - 2, h: S.size })) cost += 22;
+          if (!best || cost < best.cost) best = { cost: cost, rect: rect };
+        }
+        S.labels.push({ node: i, rect: best.rect, name: txt.name, coords: txt.coords, wName: wName, fs: fs });
+      });
+    }
+
+    function resize() {
+      var box = canvas.getBoundingClientRect();
+      var size = Math.round(box.width);
+      if (!size) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      if (size !== S.size || dpr !== S.dpr) {
+        S.size = size; S.dpr = dpr;
+        canvas.width = Math.round(size * dpr);
+        canvas.height = Math.round(size * dpr);
+      }
+      if (S.puzzle) { fit(); layout(); }
+    }
+
+    /* ── effects ─────────────────────────────────────────────────────────── */
+
+    function spark(x, y, count, colors, speed, ttl, size) {
+      if (S.reduced) return;
+      for (var i = 0; i < count; i++) {
+        var a = Math.random() * TAU, v = speed * (0.25 + Math.random() * 0.75);
+        S.particles.push({
+          x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+          life: 0, ttl: ttl * (0.5 + Math.random() * 0.7),
+          color: colors[Math.floor(Math.random() * colors.length)],
+          size: size * (0.5 + Math.random()), grav: 0, drag: 2.2
+        });
+      }
+    }
+    function confetti(x, y, count) {
+      if (S.reduced) return;
+      for (var i = 0; i < count; i++) {
+        var a = Math.random() * TAU, v = S.size * (0.25 + Math.random() * 0.75);
+        S.particles.push({
+          x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - S.size * 0.25,
+          life: 0, ttl: 0.9 + Math.random() * 0.9,
+          color: CONFETTI[Math.floor(Math.random() * CONFETTI.length)],
+          size: 2.5 + Math.random() * 3.5, grav: S.size * 0.9, drag: 1.6,
+          spin: Math.random() * TAU, vspin: (Math.random() - 0.5) * 16, flake: true
+        });
+      }
+    }
+    function ring(x, y, color, speed, ttl, width) {
+      if (S.reduced) return;
+      S.rings.push({ x: x, y: y, r: 2, vr: speed, life: 0, ttl: ttl, color: color, width: width });
+    }
+
+    /* ── the shot ────────────────────────────────────────────────────────── */
+
+    function segOf(step) {
+      return {
+        leg: step.leg, outcome: step.outcome, to: step.outcome === 'hit' ? S.puzzle.legs[step.leg].to : -1,
+        ax: step.from.x, ay: step.from.y, bx: step.end.x, by: step.end.y,
+        color: LEG_COLORS[step.leg % LEG_COLORS.length]
+      };
+    }
+
+    function settle(segs) {
+      S.lit = segs.filter(function (s) { return s.outcome === 'hit'; });
+      var last = segs[segs.length - 1];
+      S.ghost = last && last.outcome !== 'hit' ? last : null;
+      S.shot = null;
+      S.charge = 0;
+    }
+
+    function fire(steps, cb) {
+      cb = cb || {};
+      var segs = steps.map(segOf);
+      S.ghost = null; S.lit = []; S.review = -1; S.won = false;
+      S.particles = []; S.rings = [];
+      if (!segs.length) { if (cb.onDone) cb.onDone(); return; }
+
+      if (S.reduced) {                       // no travel: show where the beam went, at once
+        if (cb.onLaunch) cb.onLaunch();
+        segs.forEach(function (s, i) {
+          if (s.outcome !== 'hit') { if (cb.onMiss) cb.onMiss(s.leg); }
+          else if (i === S.puzzle.legs.length - 1) { S.won = true; if (cb.onTarget) cb.onTarget(); }
+          else if (cb.onBounce) cb.onBounce(s.leg);
+        });
+        settle(segs);
+        if (cb.onDone) cb.onDone();
+        return;
+      }
+      S.shot = { segs: segs, i: 0, phase: 'charge', t: 0, head: 0, fade: 1, cb: cb };
+      if (cb.onCharge) cb.onCharge();
+    }
+
+    function arrive(sh) {
+      var s = sh.segs[sh.i], x = sx(s.bx), y = sy(s.by), cb = sh.cb;
+      if (s.outcome === 'hit' && sh.i === S.puzzle.legs.length - 1) {
+        S.won = true;
+        confetti(x, y, 110);
+        spark(x, y, 40, ['#ffffff', '#ffcc00', '#ff3355'], S.size * 0.9, 0.7, 2.6);
+        ring(x, y, '#ffffff', S.size * 0.9, 0.5, 5);
+        ring(x, y, '#ffcc00', S.size * 0.6, 0.7, 4);
+        ring(x, y, '#00ff7f', S.size * 0.35, 0.9, 3);
+        S.shake = 11; S.flash = 0.5; S.flashColor = '#ffffff';
+        sh.phase = 'celebrate'; sh.t = 0;
+        if (cb.onTarget) cb.onTarget();
+      } else if (s.outcome === 'hit') {
+        spark(x, y, 22, ['#ffffff', s.color, '#bfefff'], S.size * 0.55, 0.45, 2.2);
+        ring(x, y, '#ffffff', S.size * 0.45, 0.35, 3);
+        S.mirrorGlow[s.to] = 1;
+        S.shake = Math.max(S.shake, 4);
+        sh.phase = 'hold'; sh.t = 0;
+        if (cb.onBounce) cb.onBounce(s.leg);
+      } else {
+        spark(x, y, 26, [s.color, '#8f97ba', '#ffffff'], S.size * 0.4, 0.6, 2);
+        ring(x, y, s.color, S.size * 0.25, 0.45, 2);
+        S.shake = Math.max(S.shake, 5);
+        sh.phase = 'fizzle'; sh.t = 0;
+        if (cb.onMiss) cb.onMiss(s.leg);
+      }
+    }
+
+    function update(dt) {
+      var i, p;
+      // The barrel swings to the aim. With no slope yet it idles, slowly scanning.
+      var want = S.aim !== null ? S.aim : -Math.PI / 4 + Math.sin(S.t * 1.1) * 0.35;
+      var diff = Math.atan2(Math.sin(want - S.aimNow), Math.cos(want - S.aimNow));
+      S.aimNow += S.reduced ? diff : diff * (1 - Math.exp(-dt * 9));
+
+      for (i = S.particles.length - 1; i >= 0; i--) {
+        p = S.particles[i];
+        p.life += dt;
+        if (p.life >= p.ttl) { S.particles.splice(i, 1); continue; }
+        var k = Math.exp(-p.drag * dt);
+        p.vx *= k; p.vy = p.vy * k + p.grav * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.flake) p.spin += p.vspin * dt;
+      }
+      for (i = S.rings.length - 1; i >= 0; i--) {
+        p = S.rings[i];
+        p.life += dt; p.r += p.vr * dt;
+        if (p.life >= p.ttl) S.rings.splice(i, 1);
+      }
+      S.shake *= Math.exp(-dt * 9);
+      S.flash *= Math.exp(-dt * 6);
+      for (var key in S.mirrorGlow) S.mirrorGlow[key] *= Math.exp(-dt * 3.5);
+
+      var sh = S.shot;
+      if (!sh) return;
+      sh.t += dt;
+      if (sh.phase === 'charge') {
+        S.charge = Math.min(1, sh.t / 0.42);
+        if (sh.t >= 0.42) {
+          sh.phase = 'travel'; sh.t = 0; sh.head = 0;
+          S.shake = Math.max(S.shake, 3);
+          if (sh.cb.onLaunch) sh.cb.onLaunch();
+        }
+      } else if (sh.phase === 'travel') {
+        var s = sh.segs[sh.i];
+        var len = Math.sqrt((s.bx - s.ax) * (s.bx - s.ax) + (s.by - s.ay) * (s.by - s.ay));
+        sh.head = Math.min(1, sh.t / clamp(len / 22, 0.18, 0.55));
+        var hx = sx(s.ax + (s.bx - s.ax) * sh.head), hy = sy(s.ay + (s.by - s.ay) * sh.head);
+        spark(hx, hy, 2, [s.color, '#ffffff'], S.size * 0.12, 0.35, 1.6);
+        if (sh.head >= 1) arrive(sh);
+      } else if (sh.phase === 'hold') {
+        if (sh.t >= 0.09) { sh.i++; sh.phase = 'travel'; sh.t = 0; sh.head = 0; }
+      } else if (sh.phase === 'celebrate') {
+        if (sh.t >= 0.95) { var done = sh.cb.onDone; settle(sh.segs); if (done) done(); }
+      } else if (sh.phase === 'fizzle') {
+        sh.fade = Math.max(0, 1 - sh.t / 0.65);
+        if (sh.t >= 0.65) { var after = sh.cb.onDone; settle(sh.segs); if (after) after(); }
+      }
+    }
+
+    /* ── drawing ─────────────────────────────────────────────────────────── */
+
+    function line(x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+    function crisp(v) { return Math.round(v) + 0.5; }
+
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawGrid() {
+      var p = S.puzzle, k;
+      var g = ctx.createRadialGradient(S.size * 0.5, S.size * 0.42, S.size * 0.05, S.size * 0.5, S.size * 0.5, S.size * 0.8);
+      g.addColorStop(0, '#101331'); g.addColorStop(1, '#060714');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, S.size, S.size);
+
+      ctx.lineWidth = 1;
+      for (k = p.min; k <= p.max; k++) {
+        ctx.strokeStyle = k % 5 === 0 ? 'rgba(143,151,186,.3)' : 'rgba(143,151,186,.15)';
+        line(crisp(sx(k)), sy(p.max), crisp(sx(k)), sy(p.min));
+        line(sx(p.min), crisp(sy(k)), sx(p.max), crisp(sy(k)));
+      }
+
+      // Axes, with an arrow wherever the plane carries on.
+      var ext = 0.48, a = clamp(S.scale * 0.2, 4, 8);
+      var x0 = sx(0), y0 = sy(0);
+      var left = sx(p.min - (p.min < 0 ? ext : 0)), right = sx(p.max + ext);
+      var bottom = sy(p.min - (p.min < 0 ? ext : 0)), top = sy(p.max + ext);
+      ctx.strokeStyle = ctx.fillStyle = 'rgba(238,242,255,.82)';
+      ctx.lineWidth = 2;
+      line(left, crisp(y0) - 0.5, right, crisp(y0) - 0.5);
+      line(crisp(x0) - 0.5, bottom, crisp(x0) - 0.5, top);
+      function arrow(x, y, dx, dy) {
+        ctx.beginPath();
+        ctx.moveTo(x + dx * a, y + dy * a);
+        ctx.lineTo(x - dy * a * 0.6, y + dx * a * 0.6);
+        ctx.lineTo(x + dy * a * 0.6, y - dx * a * 0.6);
+        ctx.closePath(); ctx.fill();
+      }
+      arrow(right, y0, 1, 0); arrow(x0, top, 0, -1);
+      if (p.min < 0) { arrow(left, y0, -1, 0); arrow(x0, bottom, 0, 1); }
+    }
+
+    /* The numbers along the axes: every unit when there is room, every second one when
+       there is not. Drawn after the walls. At the usual size a number never meets a wall;
+       with large text it can, so each number gets a dark edge that keeps it readable. */
+    function drawNumbers() {
+      var p = S.puzzle, k, x0 = sx(0), y0 = sy(0);
+      var step = S.scale >= 30 ? 1 : 2;
+      var fs = tickPx(), big = S.large || S.root !== 16, zero = true;
+      ctx.font = 'bold ' + fs + 'px ' + MONO;
+      if (big) {                             // bigger numbers: as many as fit without touching
+        var wMin = ctx.measureText(P.fmtNum(p.min)).width, w0 = ctx.measureText('0').width;
+        var widest = Math.max(wMin, ctx.measureText(P.fmtNum(p.max)).width);
+        var need = Math.max(widest * 1.3, fs * 1.15);
+        // With four quadrants the first number down the y-axis must clear the row of
+        // numbers under the x-axis.
+        if (p.min < 0) need = Math.max(need, fs * 1.8);
+        step = S.scale >= need ? 1 : S.scale * 2 >= need ? 2 : S.scale * 4 >= need ? 4 : 5;
+        // The 0 at the origin goes when it would run into the first negative number.
+        if (p.min < 0) zero = step * S.scale - ctx.measureText(P.fmtNum(-step)).width / 2 - fs * 0.45 - w0 >= fs * 0.8;
+        ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, fs * 0.28); ctx.strokeStyle = '#090a1c';
+      }
+      function put(t, x, y) { if (big) ctx.strokeText(t, x, y); ctx.fillText(t, x, y); }
+      ctx.fillStyle = big ? '#c3cae6' : '#9aa3c7';
+      ctx.textBaseline = 'middle';
+      for (k = p.min; k <= p.max; k++) {
+        if (k === 0 || k % step !== 0) continue;
+        ctx.textAlign = 'center';
+        put(P.fmtNum(k), sx(k), y0 + fs * 0.95);
+        ctx.textAlign = 'right';
+        put(P.fmtNum(k), x0 - fs * 0.45, sy(k));
+      }
+      ctx.textAlign = 'right';
+      if (zero) put('0', x0 - fs * 0.45, y0 + fs * 0.95);
+    }
+
+    /* The x and y at the ends of the axes. Drawn after the walls, so a wall beside an
+       axis never hides its name. */
+    function drawAxisNames() {
+      var p = S.puzzle, ext = 0.48, a = clamp(S.scale * 0.2, 4, 8), fs = tickPx();
+      var x0 = sx(0), y0 = sy(0), right = sx(p.max + ext), top = sy(p.max + ext);
+      ctx.textBaseline = 'middle';
+      ctx.font = 'italic 800 ' + (fs + 2) + 'px ' + SANS;
+      ctx.fillStyle = '#eef2ff';
+      ctx.textAlign = 'center';
+      ctx.fillText('x', right - a, y0 - fs * 0.95);
+      ctx.fillText('y', x0 + fs * 0.95, Math.max(top + a, fs * 0.85 + 3));
+    }
+
+    function beam(x1, y1, x2, y2, color, alpha) {
+      var w = clamp(S.size / 560, 0.7, 1.5);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = alpha * 0.2; ctx.lineWidth = 15 * w; line(x1, y1, x2, y2);
+      ctx.globalAlpha = alpha * 0.5; ctx.lineWidth = 7 * w; line(x1, y1, x2, y2);
+      ctx.strokeStyle = '#ffffff';
+      ctx.globalAlpha = alpha; ctx.lineWidth = 2.4 * w; line(x1, y1, x2, y2);
+      ctx.restore();
+    }
+
+    function drawBeams() {
+      var i, s, sh = S.shot;
+      if (S.ghost) {                         // where the last missed shot went
+        s = S.ghost;
+        ctx.save();
+        ctx.strokeStyle = s.color; ctx.globalAlpha = 0.6; ctx.lineWidth = 2;
+        ctx.setLineDash([3, 7]); ctx.lineCap = 'round';
+        line(sx(s.ax), sy(s.ay), sx(s.bx), sy(s.by));
+        ctx.setLineDash([]);
+        var ex = sx(s.bx), ey = sy(s.by), c = 5;
+        ex = clamp(ex, c + 2, S.size - c - 2); ey = clamp(ey, c + 2, S.size - c - 2);
+        ctx.globalAlpha = 0.9; ctx.lineWidth = 2.5;
+        line(ex - c, ey - c, ex + c, ey + c); line(ex - c, ey + c, ex + c, ey - c);
+        ctx.restore();
+      }
+      var glow = S.won ? 0.82 + 0.14 * Math.sin(S.t * 3) : 0.5;
+      for (i = 0; i < S.lit.length; i++) {
+        s = S.lit[i];
+        beam(sx(s.ax), sy(s.ay), sx(s.bx), sy(s.by), s.color, glow);
+      }
+      if (S.won && !S.reduced) {             // light running along the finished path
+        for (i = 0; i < S.lit.length; i++) {
+          s = S.lit[i];
+          var f = (S.t * 0.9 + i * 0.37) % 1;
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = '#ffffff'; ctx.shadowColor = s.color; ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.arc(sx(s.ax + (s.bx - s.ax) * f), sy(s.ay + (s.by - s.ay) * f), 3.2, 0, TAU);
+          ctx.fill(); ctx.restore();
+        }
+      }
+      if (sh && sh.phase !== 'charge') {
+        for (i = 0; i <= sh.i && i < sh.segs.length; i++) {
+          s = sh.segs[i];
+          var h = i < sh.i ? 1 : sh.head;
+          var hx = sx(s.ax + (s.bx - s.ax) * h), hy = sy(s.ay + (s.by - s.ay) * h);
+          beam(sx(s.ax), sy(s.ay), hx, hy, s.color, sh.fade);
+          if (i === sh.i && sh.phase === 'travel') {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.fillStyle = '#ffffff'; ctx.shadowColor = s.color; ctx.shadowBlur = 22;
+            ctx.beginPath(); ctx.arc(hx, hy, 5, 0, TAU); ctx.fill();
+            ctx.restore();
+          }
+        }
+      }
+    }
+
+    /* Version B: a wall is a solid bar between two grid lines. Hatched as well as
+       coloured, so it reads as solid without relying on colour. */
+    function drawWalls() {
+      var walls = S.puzzle.walls;
+      if (!walls || !walls.length) return;
+      walls.forEach(function (w) {
+        var r = wallRect(w), rad = Math.min(r.w, r.h) / 2;
+        ctx.save();
+        ctx.shadowColor = 'rgba(5,6,16,.9)'; ctx.shadowBlur = 6;
+        var g = ctx.createLinearGradient(r.x, r.y, r.x + (w.dir === 'v' ? r.w : 0), r.y + (w.dir === 'v' ? 0 : r.h));
+        g.addColorStop(0, '#59629a'); g.addColorStop(1, '#343b6b');
+        ctx.fillStyle = g;
+        roundRect(r.x, r.y, r.w, r.h, rad); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.save();
+        ctx.clip();
+        ctx.strokeStyle = 'rgba(238,242,255,.34)'; ctx.lineWidth = 1.5;
+        var step = clamp(S.scale * 0.3, 6, 11), span = r.w + r.h;
+        for (var k = -span; k < span; k += step) line(r.x + k, r.y + r.h, r.x + k + r.h, r.y);
+        ctx.restore();
+        ctx.strokeStyle = '#dfe5ff'; ctx.lineWidth = 1.5;
+        roundRect(r.x, r.y, r.w, r.h, rad); ctx.stroke();
+        ctx.restore();
+      });
+    }
+
+    function cross(x, y, c, color, width) {
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round';
+      line(x - c, y - c, x + c, y + c); line(x - c, y + c, x + c, y - c);
+    }
+
+    /* Version B: the planned path, as fine dots from point to point. A leg that a wall
+       (or another point) cuts is drawn up to the cut and marked there with a cross. */
+    function drawSight() {
+      if (!S.sight.length || S.shot || S.won) return;
+      ctx.save();
+      ctx.lineCap = 'round';
+      S.sight.forEach(function (s) {
+        var ax = sx(s.ax), ay = sy(s.ay), bx = sx(s.bx), by = sy(s.by);
+        ctx.setLineDash([1.5, 6]);
+        if (!s.hit) {
+          ctx.strokeStyle = s.color; ctx.globalAlpha = s.preview ? 0.95 : 0.7; ctx.lineWidth = 2;
+          line(ax, ay, bx, by);
+          return;
+        }
+        var hx = sx(s.hit.x), hy = sy(s.hit.y);
+        ctx.strokeStyle = '#ffa733'; ctx.globalAlpha = 0.95; ctx.lineWidth = 2;
+        line(ax, ay, hx, hy);
+        ctx.strokeStyle = '#8f97ba'; ctx.globalAlpha = 0.45;
+        line(hx, hy, bx, by);
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+        cross(hx, hy, 6, '#050610', 6);
+        cross(hx, hy, 5, '#ffa733', 3);
+      });
+      ctx.restore();
+    }
+
+    /* Version B: where the mirror being placed would go. */
+    function drawCursor() {
+      var c = S.cursor;
+      if (!c || S.shot || S.won) return;
+      var x = sx(c.x), y = sy(c.y), r = mirrorHalf() * 0.8, fs = fontPx();
+      ctx.save();
+      ctx.strokeStyle = c.ok === false ? '#ffa733' : '#ffffff'; ctx.lineWidth = 2.5;
+      ctx.setLineDash([5, 5]); ctx.lineDashOffset = -S.t * 14;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.beginPath(); ctx.arc(x, y, 3.5, 0, TAU); ctx.fill();
+      if (S.showCoords) {
+        var text = '(' + P.fmtNum(c.x) + ', ' + P.fmtNum(c.y) + ')';
+        ctx.font = 'bold ' + fs + 'px ' + MONO;
+        var w = ctx.measureText(text).width + fs * 0.9, h = fs * 1.5;
+        var tx = clamp(x, w / 2 + 3, S.size - w / 2 - 3);
+        var ty = y - r - h / 2 - 6 < h / 2 + 3 ? y + r + h / 2 + 6 : y - r - h / 2 - 6;
+        ctx.fillStyle = 'rgba(5,6,16,.92)';
+        roundRect(tx - w / 2, ty - h / 2, w, h, 6); ctx.fill();
+        ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(text, tx, ty + 0.5);
+      }
+      ctx.restore();
+    }
+
+    /* Rise and run for one leg, as the right triangle under it. */
+    /* The rise and run of a leg, shown on the result and after "Show the work". */
+    function drawTriangle(index) {
+      var leg = S.puzzle.legs[index];
+      if (!leg) return;
+      var A = S.puzzle.nodes[leg.from], B = S.puzzle.nodes[leg.to];
+      drawRiseRun(A.x, A.y, B.x, B.y, LEG_COLORS[index % LEG_COLORS.length], false);
+    }
+
+    /* A run (flat, dashed) and a rise (straight up or down, dashed) from point a to point
+       b, each with its number. `tool` is the measuring tool's own look: a mark at every
+       unit, so the count can be seen, a dot at each end and a faint line from a to b. */
+    function drawRiseRun(wax, way, wbx, wby, color, tool) {
+      var dx = wbx - wax, dy = wby - way, fs = fontPx();
+      var ax = sx(wax), ay = sy(way), bx = sx(wbx), by = sy(wby), k;
+      ctx.save();
+      if (tool && (dx !== 0 || dy !== 0)) {
+        ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = 0.45; ctx.lineWidth = 1.5; ctx.setLineDash([3, 6]);
+        line(ax, ay, bx, by);
+      }
+      ctx.strokeStyle = color; ctx.lineWidth = tool ? 3.5 : 2.5; ctx.setLineDash(tool ? [] : [7, 5]); ctx.globalAlpha = 0.95;
+      ctx.lineCap = 'round';
+      if (dx !== 0) line(ax, ay, bx, ay);
+      if (dy !== 0) line(bx, ay, bx, by);
+      ctx.setLineDash([]);
+      if (tool) {                            // one mark per unit
+        var t = clamp(S.scale * 0.16, 3, 6);
+        ctx.lineWidth = 2;
+        for (k = 1; k < Math.abs(dx); k++) line(sx(wax + k * sign(dx)), ay - t, sx(wax + k * sign(dx)), ay + t);
+        for (k = 1; k < Math.abs(dy); k++) line(bx - t, sy(way + k * sign(dy)), bx + t, sy(way + k * sign(dy)));
+      }
+      if (dx !== 0 && dy !== 0) {            // the right-angle mark
+        var q = clamp(S.scale * 0.28, 5, 10), ux = dx > 0 ? -1 : 1, uy = dy > 0 ? -1 : 1;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(bx + ux * q, ay); ctx.lineTo(bx + ux * q, ay + uy * q); ctx.lineTo(bx, ay + uy * q);
+        ctx.stroke();
+      }
+      if (tool) {
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = color; ctx.lineWidth = 2.5;
+        [[ax, ay], [bx, by]].forEach(function (pt) { ctx.beginPath(); ctx.arc(pt[0], pt[1], clamp(S.scale * 0.2, 4, 7), 0, TAU); ctx.fill(); ctx.stroke(); });
+      }
+      ctx.restore();
+
+      function tag(text, x, y) {
+        ctx.font = 'bold ' + fs + 'px ' + MONO;
+        var w = ctx.measureText(text).width + fs * 0.9, h = fs * 1.5;
+        x = clamp(x, w / 2 + 3, S.size - w / 2 - 3); y = clamp(y, h / 2 + 3, S.size - h / 2 - 3);
+        ctx.fillStyle = 'rgba(5,6,16,.92)';
+        roundRect(x - w / 2, y - h / 2, w, h, 6); ctx.fill();
+        ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(text, x, y + 0.5);
+      }
+      if (tool && dx === 0 && dy === 0) return;
+      var gap = fs * 1.25;
+      tag('run ' + P.fmtNum(dx), (ax + bx) / 2, ay + (dy >= 0 ? gap : -gap));
+      tag('rise ' + P.fmtNum(dy), bx + (dx >= 0 ? 1 : -1) * (gap + fs * 1.6), (ay + by) / 2);
+    }
+    function sign(n) { return n > 0 ? 1 : n < 0 ? -1 : 0; }
+
+    /* The measuring level: the measurement being dragged or the one kept for this leg,
+       and the first point of a tap-then-tap measurement. */
+    function drawMeasure() {
+      if (!S.measure || S.shot || S.won) return;
+      var color = LEG_COLORS[Math.max(0, S.active) % LEG_COLORS.length];
+      if (S.seg) drawRiseRun(S.seg.ax, S.seg.ay, S.seg.bx, S.seg.by, color, true);
+      if (S.anchor && !S.drag) {
+        var x = sx(S.anchor.x), y = sy(S.anchor.y), r = clamp(S.scale * 0.34, 7, 12);
+        ctx.save();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.setLineDash([5, 5]); ctx.lineDashOffset = -S.t * 14;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+        ctx.setLineDash([]); ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(x, y, 3.5, 0, TAU); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawHalos() {
+      if (S.active < 0 || S.shot || S.won) return;
+      var leg = S.puzzle.legs[S.active];
+      if (!leg) return;
+      var color = LEG_COLORS[S.active % LEG_COLORS.length];
+      [leg.from, leg.to].forEach(function (i) {
+        var n = S.puzzle.nodes[i];
+        var r = (n.kind === 'mirror' ? mirrorHalf() : nodeR()) + 7 + Math.sin(S.t * 3.2) * 2;
+        ctx.save();
+        ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.95;
+        ctx.setLineDash([7, 6]); ctx.lineDashOffset = -S.t * 16;
+        ctx.beginPath(); ctx.arc(sx(n.x), sy(n.y), r, 0, TAU); ctx.stroke();
+        ctx.restore();
+      });
+    }
+
+    function drawTarget(n) {
+      var x = sx(n.x), y = sy(n.y), r = nodeR();
+      ctx.save();
+      if (S.won) { ctx.shadowColor = '#00ff7f'; ctx.shadowBlur = 24; }
+      else { ctx.shadowColor = '#ff3355'; ctx.shadowBlur = 10 + 6 * Math.sin(S.t * 2.4); }
+      var rings = [[1, '#ff3355'], [0.74, '#ffffff'], [0.48, '#ff3355'], [0.22, '#ffcc00']];
+      rings.forEach(function (c, i) {
+        ctx.fillStyle = c[1];
+        ctx.beginPath(); ctx.arc(x, y, r * c[0], 0, TAU); ctx.fill();
+        if (i === 0) ctx.shadowBlur = 0;
+      });
+      ctx.restore();
+      ctx.strokeStyle = S.won ? '#00ff7f' : 'rgba(255,255,255,.9)';
+      ctx.lineWidth = S.won ? 3 : 1.5;
+      ctx.beginPath(); ctx.arc(x, y, r + (S.won ? 2 : 0), 0, TAU); ctx.stroke();
+    }
+
+    function drawMirror(n, i) {
+      var m = S.mirrors[i], x = sx(n.x), y = sy(n.y), half = mirrorHalf();
+      var glow = S.mirrorGlow[i] || 0;
+      var x1 = x - m.tx * half, y1 = y - m.ty * half, x2 = x + m.tx * half, y2 = y + m.ty * half;
+      var bx = -m.nx * 4, by = -m.ny * 4;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#6f78a8'; ctx.lineWidth = 2;        // hatching on the back
+      for (var k = -2; k <= 2; k++) {
+        var hx = x + m.tx * half * k * 0.42 + bx, hy = y + m.ty * half * k * 0.42 + by;
+        line(hx, hy, hx - m.nx * 6 + m.tx * 4, hy - m.ny * 6 + m.ty * 4);
+      }
+      ctx.strokeStyle = '#4a5180'; ctx.lineWidth = 7;         // the backing
+      line(x1 + bx, y1 + by, x2 + bx, y2 + by);
+      var g = ctx.createLinearGradient(x1, y1, x2, y2);       // the glass
+      g.addColorStop(0, '#9fdcff'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, '#9fdcff');
+      ctx.strokeStyle = g; ctx.lineWidth = 5;
+      ctx.shadowColor = 'rgba(170,232,255,.95)'; ctx.shadowBlur = 8 + glow * 26;
+      line(x1, y1, x2, y2);
+      ctx.restore();
+    }
+
+    function drawLaser(n) {
+      var x = sx(n.x), y = sy(n.y), r = nodeR();
+      var hot = S.charge;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.save();                                              // the barrel
+      ctx.rotate(S.aimNow);
+      var bg = ctx.createLinearGradient(0, -r * 0.3, 0, r * 0.3);
+      bg.addColorStop(0, '#dfe8ff'); bg.addColorStop(1, '#7c8ab8');
+      ctx.fillStyle = bg;
+      roundRect(0, -r * 0.27, r * 1.6, r * 0.54, r * 0.14); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = '#00d4ff'; ctx.shadowBlur = 8 + hot * 26;
+      ctx.beginPath(); ctx.arc(r * 1.6, 0, r * (0.2 + hot * 0.22), 0, TAU); ctx.fill();
+      ctx.restore();
+
+      var body = ctx.createLinearGradient(-r, -r, r, r);       // the Math Lab mark
+      body.addColorStop(0, '#00d4ff'); body.addColorStop(1, '#ff3355');
+      ctx.fillStyle = body;
+      ctx.shadowColor = '#00d4ff'; ctx.shadowBlur = 10 + hot * 24;
+      ctx.beginPath();
+      [[0, -1], [1, -0.24], [0.64, 1], [-0.64, 1], [-1, -0.24]].forEach(function (p, i) {
+        if (i) ctx.lineTo(p[0] * r, p[1] * r); else ctx.moveTo(p[0] * r, p[1] * r);
+      });
+      ctx.closePath(); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath(); ctx.arc(0, r * 0.08, r * (0.22 + hot * 0.2), 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawLabels() {
+      S.labels.forEach(function (L) {
+        var n = S.puzzle.nodes[L.node], r = L.rect;
+        ctx.fillStyle = 'rgba(5,6,16,.9)';
+        roundRect(r.x, r.y, r.w, r.h, 6); ctx.fill();
+        ctx.strokeStyle = n.kind === 'laser' ? '#00d4ff' : n.kind === 'target' ? '#ff6b84' : '#b9c4e6';
+        ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+        ctx.font = '800 ' + L.fs + 'px ' + SANS;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(L.name, r.x + L.fs * 0.45, r.y + r.h / 2 + 0.5);
+        if (L.coords) {
+          ctx.font = 'bold ' + L.fs + 'px ' + MONO;
+          ctx.fillStyle = '#eef2ff';
+          ctx.fillText(L.coords, r.x + L.fs * 0.45 + L.wName + L.fs * 0.4, r.y + r.h / 2 + 0.5);
+        }
+      });
+    }
+
+    function drawEffects() {
+      var i, p;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (i = 0; i < S.rings.length; i++) {
+        p = S.rings[i];
+        ctx.globalAlpha = 1 - p.life / p.ttl;
+        ctx.strokeStyle = p.color; ctx.lineWidth = p.width;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.stroke();
+      }
+      for (i = 0; i < S.particles.length; i++) {
+        p = S.particles[i];
+        ctx.globalAlpha = Math.min(1, (1 - p.life / p.ttl) * 1.6);
+        ctx.fillStyle = p.color;
+        if (p.flake) {
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.spin);
+          ctx.fillRect(-p.size, -p.size * 0.5, p.size * 2, p.size);
+          ctx.restore();
+        } else {
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, TAU); ctx.fill();
+        }
+      }
+      ctx.restore();
+      if (S.flash > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = S.flash; ctx.fillStyle = S.flashColor;
+        ctx.fillRect(0, 0, S.size, S.size);
+        ctx.restore();
+      }
+    }
+
+    function draw() {
+      if (!S.puzzle || !S.size) return;
+      ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
+      ctx.clearRect(0, 0, S.size, S.size);
+      ctx.save();
+      if (S.shake > 0.3) ctx.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake);
+      drawGrid();
+      drawWalls();
+      drawNumbers();
+      drawAxisNames();
+      if (S.review >= 0) drawTriangle(S.review);
+      drawSight();
+      drawBeams();
+      drawHalos();
+      var nodes = S.puzzle.nodes;
+      drawTarget(nodes[nodes.length - 1]);
+      for (var i = 1; i < nodes.length - 1; i++) drawMirror(nodes[i], i);
+      drawLaser(nodes[0]);
+      drawCursor();
+      drawLabels();
+      drawMeasure();
+      drawEffects();
+      ctx.restore();
+    }
+
+    function frame(now) {
+      var dt = S.last ? Math.min(0.05, (now - S.last) / 1000) : 0;
+      S.last = now;
+      if (!S.reduced) S.t += dt;
+      if (S.puzzle) { update(dt); draw(); }
+      window.requestAnimationFrame(frame);
+    }
+
+    /* ── pointer: click a point to jump to its leg ───────────────────────── */
+
+    /* The grid point under the pointer, or null when it is off the grid. */
+    function cellAt(e) {
+      var box = canvas.getBoundingClientRect();
+      var x = Math.round((e.clientX - box.left) / S.scale + S.lo);
+      var y = Math.round(S.hi - (e.clientY - box.top) / S.scale);
+      var p = S.puzzle;
+      return x < p.min || x > p.max || y < p.min || y > p.max ? null : { x: x, y: y };
+    }
+    function hover(e) {
+      if (!S.puzzle || !S.placing || !S.onHover) return;
+      var c = e ? cellAt(e) : null, key = c ? c.x + ',' + c.y : '';
+      if (key === S.hover) return;
+      S.hover = key;
+      S.onHover(c);
+    }
+    canvas.addEventListener('pointermove', function (e) { if (e.pointerType !== 'touch') hover(e); });
+    canvas.addEventListener('pointerleave', function () { hover(null); });
+
+    /* ── the measuring tool ─────────────────────────────────────────────
+       Press on a grid point, drag, let go: the run and the rise from the first point to
+       the second. Both ends snap to grid points, so every measurement is whole numbers.
+       Or tap one point and then another, for anyone who cannot drag. */
+    function gridAt(e) {
+      var box = canvas.getBoundingClientRect(), p = S.puzzle;
+      return {
+        x: clamp(Math.round((e.clientX - box.left) / S.scale + S.lo), p.min, p.max),
+        y: clamp(Math.round(S.hi - (e.clientY - box.top) / S.scale), p.min, p.max)
+      };
+    }
+    function tell(done) {
+      var d = S.drag;
+      S.seg = { ax: d.a.x, ay: d.a.y, bx: d.b.x, by: d.b.y };
+      if (S.onMeasure) S.onMeasure({ ax: d.a.x, ay: d.a.y, bx: d.b.x, by: d.b.y, run: d.b.x - d.a.x, rise: d.b.y - d.a.y, done: !!done });
+    }
+    canvas.addEventListener('pointerdown', function (e) {
+      if (!S.measure || !S.puzzle || S.shot || S.won || (e.button && e.pointerType === 'mouse')) return;
+      e.preventDefault();
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* not capturable: still works */ }
+      var g = gridAt(e);
+      S.drag = { id: e.pointerId, a: S.anchor || g, b: g, tapped: !!S.anchor };
+      if (S.anchor) tell(false);             // second tap: the measurement runs from the first
+    });
+    canvas.addEventListener('pointermove', function (e) {
+      var d = S.drag;
+      if (!d || d.id !== e.pointerId) return;
+      var g = gridAt(e);
+      if (g.x === d.b.x && g.y === d.b.y) return;
+      d.b = g; d.tapped = false;
+      tell(false);
+    });
+    function drop(e, cancelled) {
+      var d = S.drag;
+      if (!d || d.id !== e.pointerId) return;
+      S.drag = null;
+      var still = d.a.x === d.b.x && d.a.y === d.b.y;
+      if (cancelled) { S.seg = null; S.anchor = null; if (S.onMeasure) S.onMeasure({ cancelled: true }); return; }
+      if (still) {                           // a tap: the first point of two, or off again
+        var had = !!S.anchor;
+        S.anchor = had ? null : d.a;
+        S.seg = null;
+        if (S.onMeasure) S.onMeasure({ anchor: S.anchor, cleared: had });
+        return;
+      }
+      S.anchor = null;
+      S.drag = d; tell(true); S.drag = null;
+    }
+    canvas.addEventListener('pointerup', function (e) { drop(e, false); });
+    canvas.addEventListener('pointercancel', function (e) { drop(e, true); });
+
+    canvas.addEventListener('click', function (e) {
+      if (!S.puzzle) return;
+      if (S.measure) return;                 // the grid is the measuring tool here
+      if (S.placing) {                       // Version B: put the mirror on the grid point clicked
+        var c = cellAt(e);
+        if (c && S.onCell) S.onCell(c);
+        return;
+      }
+      if (!S.onPick) return;
+      var box = canvas.getBoundingClientRect();
+      var px = e.clientX - box.left, py = e.clientY - box.top, best = -1, bestD = Infinity;
+      S.puzzle.nodes.forEach(function (n, i) {
+        var d = Math.sqrt(Math.pow(sx(n.x) - px, 2) + Math.pow(sy(n.y) - py, 2));
+        if (d < bestD) { bestD = d; best = i; }
+      });
+      if (best >= 0 && bestD < Math.max(30, S.scale * 1.2)) S.onPick(best);
+    });
+
+    window.requestAnimationFrame(frame);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { layout(); });
+
+    return {
+      EDGE: EDGE,
+      resize: resize,
+      setPuzzle: function (p) {
+        S.puzzle = p;
+        S.shot = null; S.lit = []; S.ghost = null; S.review = -1; S.won = false; S.charge = 0;
+        S.particles = []; S.rings = []; S.mirrorGlow = {}; S.aim = null; S.active = 0;
+        S.sight = []; S.cursor = null; S.hover = '';
+        S.seg = null; S.drag = null; S.anchor = null;
+        fit();
+        placeMirrors(); layout(); resize();
+      },
+      setActive: function (i) { S.active = i; },
+      /* Point the barrel along a direction vector in world space, or null to idle. */
+      setAim: function (v) { S.aim = v ? Math.atan2(-v.y, v.x) : null; },
+      setShowCoords: function (on) { S.showCoords = !!on; layout(); },
+      setReduced: function (on) { S.reduced = !!on; if (on) { S.particles = []; S.rings = []; S.shake = 0; S.flash = 0; S.t = 0; } },
+      setReview: function (i) { S.review = i; },
+      fire: fire,
+      busy: function () { return !!S.shot; },
+      onPick: function (fn) { S.onPick = fn; },
+      /* Large text: nothing drawn on the grid is under 18 point. */
+      setLarge: function (on) { S.large = !!on; if (S.puzzle) { fit(); layout(); } },
+      /* How far past the grid the board reaches, in grid units (wider when the axis numbers are big). */
+      edge: function () { return S.edge; },
+      metrics: function () { return { label: fontPx(), tick: tickPx(), edge: S.edge, size: S.size, scale: S.scale }; },
+      /* Version B. Sight lines: [{ ax, ay, bx, by, hit: {x, y} | null, color, preview }]. */
+      setSight: function (segs) {
+        var trying = segs && segs.length && segs[0].preview;
+        S.sight = segs || [];
+        if (!trying) layout();               // name tags keep clear of a marked cut
+      },
+      setCursor: function (c) { S.cursor = c; },
+      setPlacing: function (on) { S.placing = !!on; S.hover = ''; canvas.style.cursor = on ? 'crosshair' : ''; },
+      onCell: function (fn) { S.onCell = fn; },
+      /* The measuring level. setMeasure turns the tool on or off; setSegment shows a kept
+         measurement ({ ax, ay, bx, by } in grid units) or none; onMeasure hears about
+         each change: { ax, ay, bx, by, run, rise, done }, { anchor }, or { cancelled }. */
+      setMeasure: function (on) {
+        S.measure = !!on; S.drag = null; S.anchor = null;
+        if (!on) S.seg = null;
+        canvas.style.cursor = on ? 'crosshair' : S.placing ? 'crosshair' : '';
+        canvas.style.touchAction = on ? 'none' : '';
+      },
+      setSegment: function (seg) { if (!S.drag) { S.seg = seg ? { ax: seg.ax, ay: seg.ay, bx: seg.bx, by: seg.by } : null; S.anchor = null; } },
+      onMeasure: function (fn) { S.onMeasure = fn; },
+      /* For tests: where a grid point is on the canvas, in CSS pixels from its corner. */
+      pointAt: function (x, y) { return { x: sx(x), y: sy(y) }; },
+      onHover: function (fn) { S.onHover = fn; },
+      /* A small flash where a mirror was set down. */
+      pop: function (x, y) {
+        spark(sx(x), sy(y), 16, ['#ffffff', '#9fdcff'], S.size * 0.35, 0.4, 2);
+        ring(sx(x), sy(y), '#9fdcff', S.size * 0.3, 0.35, 2.5);
+      },
+      legColor: function (i) { return LEG_COLORS[i % LEG_COLORS.length]; }
+    };
+  }
+
+  SL.Board = { create: create, LEG_COLORS: LEG_COLORS, EDGE: EDGE };
+})(window.SlopeLaser = window.SlopeLaser || {});
