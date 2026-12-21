@@ -1,7 +1,8 @@
 # Dr. Cole's Math Lab
 
-A portfolio site for a set of interactive math apps. The point is that every app is
-**actually usable in the page** — not a screenshot, not a video, not an app-store link.
+A portfolio site for a set of interactive math apps. Each app's page shows a still
+preview of the app with a **Try it now!** link over it; the link opens the real, working
+app in the same tab — not a video, not an app-store link.
 
 Live at `https://drcolesmathlab.github.io` (GitHub Pages, canonical) and
 `https://drcolesmathlab.dr-stock-investing.workers.dev` (Cloudflare Worker). See
@@ -27,10 +28,11 @@ check on every page it writes. Both exit non-zero on a violation.
 
 ```
 index.html                  home — search, category filter, sort, light/dark/auto theme
-<slug>.html                 one page per app; embeds the app and explains it
+<slug>.html                 one page per app; previews the app, links to it, explains it
 apps/<slug>/                the app itself, self-contained, relative paths only
 assets/fonts/               woff2 source files + OFL licence text
 assets/og-<slug>.png        1200x630 social preview cards
+assets/preview-<slug>.jpg   the still preview each app page shows (+ -phone.jpg)
 tools/site.config.js        SINGLE SOURCE OF TRUTH — read this first
 tools/apply-site-chrome.js  regenerates every shared region of every page
 tools/lib/home-css.js       the home page stylesheet (light / dark / auto)
@@ -45,6 +47,7 @@ tools/vendor-power-crusher.js vendors Power Crusher (byte-for-byte; file list re
 tools/vendor-scientific-notation-explorer.js  vendors Scientific Notation Explorer (same pattern)
 tools/check-external.js     the no-external-origins gate
 tools/test-slope-laser.js   Slope Laser's own test: puzzle generator, answer checking, contrast
+tools/build-previews.js     screenshots each app into assets/preview-<slug>(-phone).jpg
 tools/og-cards.html         card templates
 tools/build-og-cards.js     screenshots them into assets/
 .nojekyll                   stops Jekyll from reinterpreting anything
@@ -67,15 +70,18 @@ wrangler.jsonc              Cloudflare Worker config (static assets, no script)
 2. Copy the app's files into `apps/<slug>/` so its `payload` path resolves. Relative
    paths only; no CDN references.
 3. Give its stylesheet a `/* FONTS:START */` … `/* FONTS:END */` marker pair so the
-   generator can inject the fonts (an iframe is a separate document — the parent page's
+   generator can inject the fonts (each app is a separate document — its page's
    fonts do not cross the boundary).
 4. Copy `transform-lab.html` to `<slug>.html` and rewrite the prose sections. Leave every
    `<!-- NAME:START -->` … `<!-- NAME:END -->` region alone; the generator owns those.
 5. Set `published: true` and run:
 
    ```bash
-   node tools/apply-site-chrome.js && node tools/check-external.js && node tools/check-contrast.js && node tools/build-og-cards.js
+   node tools/apply-site-chrome.js && node tools/build-previews.js <slug> && node tools/check-external.js && node tools/check-contrast.js && node tools/build-og-cards.js
    ```
+
+   The generator warns that the app's preview pictures are missing until
+   `build-previews.js` has run; that is expected the first time.
 
 Apps with `published: false` are left off the home page and out of the pager.
 
@@ -96,7 +102,7 @@ lost.** Everything outside is hand-authored and never touched.
 | `SITE CHROME` | app pages | the light/dark/auto app-page stylesheet |
 | `HOME CHROME`, `THEME TOGGLE` | home | light/dark/auto stylesheet, toggle buttons |
 | `HERO FACTS`, `CHIPS`, `APP GRID`, `ABOUT`, `HOME SCRIPT` | home | fact pills, filter chips, cards, about cards, search/filter/sort script |
-| `TOPBAR`, `PAGENAV`, `PLAY`, `A11Y`, `SCROLLSPY` | app pages | chrome (incl. theme toggle) + embed + a11y statement |
+| `TOPBAR`, `PAGENAV`, `PLAY`, `A11Y`, `SCROLLSPY` | app pages | chrome (incl. theme toggle) + preview and "Try it now!" link + a11y statement |
 | `FOOTER` | every page | pager, disclaimer, footer meta |
 
 The generator is idempotent — run it twice, get no diff. That property is worth
@@ -106,15 +112,39 @@ protecting; it's what makes it safe to run on every edit.
 
 `apply-site-chrome.js` fails loudly rather than emitting a broken site. It stops on:
 duplicate slugs; two apps sharing a category colour (colour has to stay a unique signal);
-a `localStorage` key claimed by two apps (same-origin iframes share one storage area, so
-those really would collide); a missing payload; a `<slug>.html` with no config entry;
-`#play` not being the first section; a page without exactly one `<h1>`, without a skip
-link, or without `<main id="main">`; a skip-past-embed link that appears *after* its
-iframe; and any external URL in the output.
+a `localStorage` key claimed by two apps (every app is served from this one origin, so
+they share one storage area and those really would collide); a missing payload; a
+`<slug>.html` with no config entry; `#play` not being the first section; a page without
+exactly one `<h1>`, without a skip link, or without `<main id="main">`; and any external
+URL in the output. A missing preview picture is a warning, not a failure (see *Adding an
+app*).
 
 ---
 
-## Why the apps are in iframes
+## The preview, not the live app
+
+Each app page used to embed the live app in an iframe, with an "Open full screen" link
+below it. Since 2026-12-21 the `#play` section shows a still screenshot instead, with a
+**Try it now!** link centred on it that opens the app (its `payload`) in the same tab.
+The browser's Back button returns to the page.
+
+- The pictures are made by `node tools/build-previews.js`, which opens each `<slug>.html`
+  at 1440x900 and 390x844, measures the `.play-frame` box, then photographs the app on
+  its own at exactly that size, in a fresh browser (no saved progress). The phone
+  picture is swapped in below 640 px, the same breakpoint where the frame changes height.
+- **A picture does not update itself.** Run `build-previews.js` again (all apps, or
+  `node tools/build-previews.js <slug>`) whenever an app's look changes.
+- The frame keeps each app's own size from `frame` in `site.config.js`.
+- The dark scrim and the button use the dark theme's colours in both themes, because the
+  screenshots are dark in both.
+
+---
+
+## Why the apps are separate documents
+
+The apps are no longer embedded in the page (see *The preview, not the live app*), but
+the reasoning below is why each one is still its own document under `apps/<slug>/`
+rather than inlined into its page.
 
 Spec §1 originally asked for one self-contained `.html` file per page. That was written
 for hand-built 30 KB arcade games. These are full-screen applications, and inlining them
@@ -129,17 +159,19 @@ into a shared page breaks them in six independent ways:
 | `<style>` injected into `document.head` at runtime | `canvas.js:89` |
 | document-level `touchmove` `preventDefault` would kill page scrolling on mobile | Tiger Trail `main.js:33` |
 
-An iframe fixes all six with **zero edits to app internals**, and lets each app keep its
+Keeping each app its own document (first in an iframe, now opened directly) fixes all six
+with **zero edits to app internals**, and lets each app keep its
 own `<h1>` without breaking the one-per-page rule.
 
 A relative, same-repo iframe has no third-party dependency, no DNS, no version drift —
 it satisfies the *rationale* of the original rule completely. So the promise is restated
 as the one at the top of this file, which is a promise this repo can actually keep.
 
-**Do not add a `sandbox` attribute to the iframes.** It creates an opaque origin, which
-kills `localStorage` (saved scores) and blocks the `AudioContext` unlock gesture. The
-only "safe" value would be `allow-scripts allow-same-origin allow-popups allow-modals`,
-which is equivalent to omitting it. So it is omitted deliberately.
+If an app is ever embedded in an iframe again: **do not add a `sandbox` attribute.** It
+creates an opaque origin, which kills `localStorage` (saved scores) and blocks the
+`AudioContext` unlock gesture. The only "safe" value would be
+`allow-scripts allow-same-origin allow-popups allow-modals`, which is equivalent to
+omitting it.
 
 ---
 
@@ -193,10 +225,8 @@ accents, borders, badges and large headings, not as small paragraph text.
 
 ## Accessibility
 
-The site chrome — everything on the page outside the iframe — is held to WCAG 2.1 AA:
-skip link as the first focusable element, a **skip-past-embed** link before every iframe
-(an iframe is one tab stop that drops a keyboard user into a document with dozens of
-controls and no obvious way back), landmark elements, one `<h1>` per page, real heading
+The site chrome — every app page, and everything on it — is held to WCAG 2.1 AA:
+skip link as the first focusable element, landmark elements, one `<h1>` per page, real heading
 hierarchy, visible focus rings, 44 px touch targets, verified contrast, and full
 `prefers-reduced-motion` support including the spinning logo the source app never
 guarded.
@@ -221,10 +251,10 @@ as a fallback and removed on the next save, so an existing choice carries over. 
 JavaScript the app-page toggle is hidden (it would do nothing) and the page follows the
 OS theme.
 
-**Only the page around the app changes; the embedded apps stay dark.** Each app is its
+**Only the page around the app changes; the apps stay dark.** Each app is its
 own document with its own dark design, and theming them means editing each app's CSS —
-a separate project. The frame's letterbox (`--frame-bg`) is kept dark in both themes so
-a light page never shows a bright seam around a dark app. The light app-page palette is
+a separate project. The preview frame's background (`--frame-bg`) is kept dark in both
+themes so a light page never shows a bright seam around a dark picture. The light app-page palette is
 in `tokensLight` in `tools/site.config.js`; every neon accent is darkened there until it
 clears 4.5:1 on the light surfaces, and `node tools/check-contrast.js` measures it.
 
@@ -322,16 +352,16 @@ Then, manually:
   headings render in **Nunito, not Helvetica** — that is the check that catches a font
   regression, and it is easy to miss.
 - DevTools → Network, sort by domain. Every row must be this origin or `(data:)`.
-- Tab through each page with the mouse unplugged: skip link first, skip-past-embed link
-  before the frame, and confirm you can get back out of the frame.
+- Tab through each page with the mouse unplugged: skip link first, then the **Try it
+  now!** link must show a visible focus ring and open the app with Enter.
 - Force `prefers-reduced-motion: reduce` — the logo must stop spinning.
 - Theme: try each button on the home page and on an app page, reload (the choice must
   stick), move between pages (it must carry over), then pick Auto and flip the OS theme
   (the page must follow).
 - Home page: Search "factors", toggle chips, change sort,
   and check the "N of M apps shown" line updates. Turn JS off — all cards must still show.
-- Run axe DevTools or Lighthouse. Expect findings *inside* the iframe; record them in the
-  `#limits` copy rather than hiding them.
+- Run axe DevTools or Lighthouse on each page and on each app itself. Expect findings in
+  the apps; record them in the `#limits` copy rather than hiding them.
 - Check 375 / 768 / 1280 / 1920 px widths.
 
 ---
@@ -360,8 +390,8 @@ Then, manually:
   one at `apps/tiger-trail/sw.js` can never reach the rest of the site. Registration is
   guarded to `http(s)`, so it no-ops when the page is opened from disk. If you add
   another app with a worker, keep it in the app folder and give it the same markers.
-- **Namespace new localStorage keys** as `mathlab.<slug>.<key>`. Same-origin iframes all
-  share one storage area. The existing apps happen not to collide; the generator asserts
+- **Namespace new localStorage keys** as `mathlab.<slug>.<key>`. Every app is served
+  from this one origin, so they all share one storage area. The existing apps happen not to collide; the generator asserts
   it stays that way.
 - **Never `cp -R` the Balancing Act source folder.** Its upstream `tpt-package/` holds
   ~69 MB of video plus another party's commercial branding and Terms-of-Use PDFs, and
