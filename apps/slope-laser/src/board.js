@@ -47,10 +47,10 @@
       // the measuring level: is the tool on, the measurement on show, a drag under way,
       // and the first of two taps (for measuring without dragging)
       measure: false, seg: null, drag: null, anchor: null, onMeasure: null,
-      // Level 0: the laser is pointed in two drags, the rise and then the run. `pointing` is
+      // Level 1: the laser is pointed in two drags, the rise and then the run. `pointing` is
       // what there is to draw ({ rise, run, step }), `aimDrag` the drag under way.
       aimTool: false, pointing: null, aimDrag: null, onAim: null,
-      // Level 1: the rise and the run the student's own formula boxes make, drawn as arrows
+      // Level 2: the rise and the run the student's own formula boxes make, drawn as arrows
       live: null,
       large: false, root: 16, edge: EDGE,
       t: 0, last: 0, onPick: null
@@ -662,8 +662,8 @@
     /* A run (flat) and a rise (straight up or down) from point a to point b, each with its
        number. `tool` is the measuring tool's own look: a mark at every unit, so the count
        can be seen, a dot at each end and a faint line from a to b.
-       opt.riseFirst (Level 0) draws the rise from point a and the run after it, at b's
-       height: up or down first, then across. opt.text ({ rise, run }, Level 0) is what to
+       opt.riseFirst (Level 1) draws the rise from point a and the run after it, at b's
+       height: up or down first, then across. opt.text ({ rise, run }, Level 1) is what to
        write on each: a part with no text gets no tag, and a part with text gets one even
        when it is 0. opt.endOnly leaves point a without a dot. */
     function drawRiseRun(wax, way, wbx, wby, color, tool, opt) {
@@ -711,7 +711,7 @@
       var runText = opt.text ? opt.text.run : 'run ' + P.fmtNum(dx);
       var riseText = opt.text ? opt.text.rise : 'rise ' + P.fmtNum(dy);
       if (tool && !opt.text && dx === 0 && dy === 0) return;
-      // Level 0's differences are named on the grid: "Rise" over "(7) − (2) = 5", "Run" over its own.
+      // Level 1's differences are named on the grid: "Rise" over "(7) − (2) = 5", "Run" over its own.
       var riseTitle = opt.text ? 'Rise' : '', runTitle = opt.text ? 'Run' : '';
       var half = riseText ? tagBox(riseText, riseTitle).w / 2 : 0;
       if (first) {
@@ -736,7 +736,7 @@
       if (riseText) drawTag(riseText, bx + (dx >= 0 ? 1 : -1) * (opt.text ? half + fs * 0.7 : gap + fs * 1.6), (ay + by) / 2, RISE_COLOR);
     }
 
-    /* Level 0: where the laser is pointed, built the way it is set. The rise first,
+    /* Level 1: where the laser is pointed, built the way it is set. The rise first,
        straight up or down from the laser, with the subtraction that makes it ("(7) − (2) = 5").
        Then the run, across from the top of the rise. Once there is a run, a faint line
        from the laser through the point aimed at, on to the edge of the board. The step
@@ -790,7 +790,7 @@
     function diff(a, b) { return '(' + P.fmtNum(a) + ') \u2212 (' + P.fmtNum(b) + ')'; }
     function sign(n) { return n > 0 ? 1 : n < 0 ? -1 : 0; }
 
-    /* Level 1 (Dr. Cole, 2026-12-21): what the student has typed so far, shown on the grid
+    /* Level 2 (Dr. Cole, 2026-12-21): what the student has typed so far, shown on the grid
        as they type it. Once both y-values are in, an arrow for the rise they make, up or
        down from the point the leg starts at, with "Rise 5" or "Rise −5" at its tip. Once
        both x-values are in, an arrow for the run, across from the end of the rise, with
@@ -1059,7 +1059,7 @@
       S.seg = { ax: d.a.x, ay: d.a.y, bx: d.b.x, by: d.b.y };
       if (S.onMeasure) S.onMeasure({ ax: d.a.x, ay: d.a.y, bx: d.b.x, by: d.b.y, run: d.b.x - d.a.x, rise: d.b.y - d.a.y, done: !!done });
     }
-    /* ── Level 0: pointing the laser ─────────────────────────────────────
+    /* ── Level 1: pointing the laser ─────────────────────────────────────
        Two drags, in order: the rise, then the run (Dr. Cole, 2026-12-21). A drag can
        start anywhere on the grid, and what counts is how far it goes along the one way
        its step allows, in whole grid squares: up or down for the rise, left or right
@@ -1198,7 +1198,7 @@
       },
       setSegment: function (seg) { if (!S.drag) { S.seg = seg ? { ax: seg.ax, ay: seg.ay, bx: seg.bx, by: seg.by } : null; S.anchor = null; } },
       onMeasure: function (fn) { S.onMeasure = fn; },
-      /* Level 0. setAimTool turns pointing by drag on or off. setAimState says what to
+      /* Level 1. setAimTool turns pointing by drag on or off. setAimState says what to
          draw: { rise, run, step }, where rise and run are whole numbers or null (not
          there yet) and step is 'rise', 'run' or 'done'. onAim hears a drag on the grid:
          { phase: 'start' }, { phase: 'move', value } with how far it has gone along its
@@ -1213,7 +1213,7 @@
         if (S.aimTool && a) canvas.style.cursor = a.step === 'run' ? 'ew-resize' : 'ns-resize';   // which way the next drag goes
       },
       onAim: function (fn) { S.onAim = fn; },
-      /* Level 1: the rise and run typed so far for a leg, as arrows from its first point:
+      /* Level 2: the rise and run typed so far for a leg, as arrows from its first point:
          { leg, rise, run }, each a whole number or null (not typed yet), or null for none. */
       setLive: function (v) { S.live = v ? { leg: v.leg, rise: v.rise, run: v.run } : null; },
       live: function () { return S.live ? { leg: S.live.leg, rise: S.live.rise, run: S.live.run } : null; },   // for tests

@@ -273,7 +273,7 @@ ok(!d.slopeOk && d.slopeCode === 'reciprocal', 'reciprocal of a negative slope')
   const flat = { legs: [{ from: 0, to: 1, dx: 4, dy: 0 }], nodes: [{ x: 1, y: 2 }, { x: 5, y: 2 }] };
   ok(P.diagnoseMeasure(flat, 0, { rise: '0', run: '4', slope: '0' }).slopeOk, 'measure: a flat leg takes rise 0 and a slope of 0');
   ok(!P.diagnoseMeasure(flat, 0, { rise: '0', run: '4', slope: '0/4' }).form.ok, 'measure: 0 over 4 has to be typed as 0');
-  ok(P.level(0).measure && P.stage(0).measure && !P.level(1).measure && !P.stage(1).measure, 'measure: level 0 and stage 0 are the measuring ones');
+  ok(P.level(0).measure && P.stage(0).measure && !P.level(1).measure && !P.stage(1).measure, 'measure: id 0 is the measuring one in both versions');
 }
 
 /* ── 3 and 4. generation and firing ──────────────────────────────────────── */
@@ -367,10 +367,13 @@ P.LEVELS.forEach((L) => {
 });
 
 // The beam's direction when the true leg is vertical and a number was typed.
-// Level 0: the beam goes the way it is pointed, and hits when the target is on that ray.
+// Level 1 (pointing): the beam goes the way it is pointed, and hits when the target is on that ray.
 {
   const pz = { min: 0, max: 10, nodes: [{ x: 2, y: 2 }, { x: 8, y: 6 }], legs: [{ dx: 6, dy: 4 }] };
-  ok(P.level(-1).aim && P.level(-1).mirrors === 0 && P.LEVELS[0].id === -1, 'level 0 (id -1) is first, with no mirrors');
+  ok(P.level(-1).aim && P.level(-1).mirrors === 0, 'pointing (id -1) has no mirrors');
+  ok(P.LEVELS[0].id === 0 && P.LEVELS[0].measure, 'Measure is first in the menu, where a new player starts');
+  eq(P.LEVELS.map((L) => L.label), ['Measure', 'Level 1', 'Level 2', 'Level 3', 'Level 4'], 'the numbered levels count from 1');
+  eq(P.LEVELS.map((L) => L.id), [0, -1, 1, 2, 3], 'ids are unchanged, so saved scores stay with their level');
   eq(P.aimPlan(pz, 6, 4, 0.7)[0].outcome, 'hit', 'aim: pointed at the target hits');
   eq(P.aimPlan(pz, 3, 2, 0.7)[0].outcome, 'hit', 'aim: pointed at a nearer point on the same line hits');
   eq(P.aimPlan(pz, -3, -2, 0.7)[0].outcome, 'miss', 'aim: the right slope pointed away from the target misses');

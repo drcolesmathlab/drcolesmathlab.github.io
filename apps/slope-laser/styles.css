@@ -56,7 +56,7 @@
   --miss:        #ffa733;   /* a miss is a warm nudge, not a red alarm */
   --leg:         #00d4ff;   /* set per leg from script: cyan, gold, violet, orange */
   /* The rise and the run, everywhere: the grid (board.js RISE_COLOR, RUN_COLOR), the
-     Level 0 step buttons, and the formula's top row (y2 - y1) and bottom row (x2 - x1). */
+     Level 1 step buttons, and the formula's top row (y2 - y1) and bottom row (x2 - x1). */
   --rise:        #ff6ec7;
   --run:         #b6f23a;
 
@@ -904,7 +904,7 @@ html.wide.pad-on .msg-x { display: inline-flex; align-items: center; position: a
 .card.measuring .points, .card.measuring .f-ref, .card.measuring .f-sub,
 .card.measuring #slopeHelp, .card.measuring #pointsNote { display: none; }
 .card:not(.measuring) .f-meas { display: none; }
-/* ── Level 0: the laser is pointed by dragging on the grid. The formula boxes fill
+/* ── Level 1: the laser is pointed by dragging on the grid. The formula boxes fill
    themselves in, and in place of an answer box there is a chain of equals signs ── */
 .card.aiming .f-answer, .card.aiming .undef-row, .card.aiming #slopeHelp, .card.aiming .f-ref { display: none; }
 .card:not(.aiming) .f-chain { display: none; }

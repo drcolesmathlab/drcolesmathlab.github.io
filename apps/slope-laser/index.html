@@ -85,7 +85,7 @@
           </dl>
           <p class="hint" id="pointsNote" hidden>Coordinates are hidden. Read each point from the grid.</p>
 
-          <!-- Level 0 only: the laser is pointed in two steps, in order, because slope is
+          <!-- Level 1 (pointing) only: the laser is pointed in two steps, in order, because slope is
                rise over run: the rise first (a drag up or down on the grid), then the run
                (a drag left or right). Each button shows its step's number once there is
                one. Pressing the open step sets it where it is (0 if nothing was dragged);
@@ -159,7 +159,7 @@
                 </span>
               </span>
             </span>
-            <!-- Level 0 only: what the filled-in formula comes to. app.js writes "= 6 over 4",
+            <!-- Level 1 (pointing) only: what the filled-in formula comes to. app.js writes "= 6 over 4",
                  and "= 3 over 2" after it when the first fraction can be simplified. -->
             <span class="f-part f-chain" id="aimChain"></span>
             <span class="f-part f-answer">
@@ -238,11 +238,11 @@
     <p class="sr-only" id="largeBtnNote">Every word and number at least 18 point, on the grid too.</p>
     <h3 class="menu-h" id="levelsH">Level</h3>
     <div class="levels" id="levelBtns" role="group" aria-labelledby="levelsH">
-      <button type="button" class="lvl" data-level="-1" aria-pressed="false"><span class="lvl-n">Level 0</span><span class="lvl-d">Point the laser</span></button>
       <button type="button" class="lvl" data-level="0" aria-pressed="false"><span class="lvl-n">Measure</span><span class="lvl-d">Rise and run</span></button>
-      <button type="button" class="lvl" data-level="1" aria-pressed="false"><span class="lvl-n">Level 1</span><span class="lvl-d">1 mirror</span></button>
-      <button type="button" class="lvl" data-level="2" aria-pressed="false"><span class="lvl-n">Level 2</span><span class="lvl-d">2 mirrors</span></button>
-      <button type="button" class="lvl" data-level="3" aria-pressed="false"><span class="lvl-n">Level 3</span><span class="lvl-d">3 mirrors</span></button>
+      <button type="button" class="lvl" data-level="-1" aria-pressed="false"><span class="lvl-n">Level 1</span><span class="lvl-d">Point the laser</span></button>
+      <button type="button" class="lvl" data-level="1" aria-pressed="false"><span class="lvl-n">Level 2</span><span class="lvl-d">1 mirror</span></button>
+      <button type="button" class="lvl" data-level="2" aria-pressed="false"><span class="lvl-n">Level 3</span><span class="lvl-d">2 mirrors</span></button>
+      <button type="button" class="lvl" data-level="3" aria-pressed="false"><span class="lvl-n">Level 4</span><span class="lvl-d">3 mirrors</span></button>
     </div>
     <p class="hint menu-note" id="menuNote" role="status" hidden></p>
     <div class="menu-more">
@@ -266,21 +266,21 @@
         in the list, then a grid point. Dotted lines show the path the beam would take, and a
         cross marks any spot where a wall cuts it. Move a mirror until every leg is clear. The beam
         visits the mirrors in order: A, then B, then C.</li>
-      <li data-only="a"><b>Level 0 is pointing.</b> Point the laser at the target in two drags on the grid,
-        in order: first the <b>rise</b>, up or down, then the <b>run</b>, left or right. A press that goes
-        nowhere sets 0, so a flat shot is a rise of 0 and then a run. The game writes the two points into
-        the slope formula for you and shows each subtraction on the grid. Nothing is typed.</li>
-      <li><b>Then measure.</b> On the level called <b>Measure</b>, drag on the grid from one end
+      <li><b>Measure.</b> On <b>Measure</b>, first in the menu, drag on the grid from one end
         of a leg to the other. The tool counts the <b>run</b> (across) and the <b>rise</b> (up or down)
         in whole grid squares. Tapping one point and then the other works too. Then type the slope,
         rise over run, in simplest form.</li>
+      <li data-only="a"><b>Level 1 is pointing.</b> Point the laser at the target in two drags on the grid,
+        in order: first the <b>rise</b>, up or down, then the <b>run</b>, left or right. A press that goes
+        nowhere sets 0, so a flat shot is a rise of 0 and then a run. The game writes the two points into
+        the slope formula for you and shows each subtraction on the grid. Nothing is typed.</li>
       <li><b>Fill in the slope formula for each leg.</b> Put the two points&rsquo; y-values on top and
         their x-values underneath:
         <span class="how-formula"><i>m</i> = (y<sub>2</sub> &minus; y<sub>1</sub>) / (x<sub>2</sub> &minus; x<sub>1</sub>)</span>
         Either point can be point 2, as long as the top and the bottom use the same order.
         Each number goes inside its own parentheses, so a negative keeps its sign:
         <span class="mono">(3) &minus; (&minus;2)</span>.
-        <span data-only="a">On Level 1 the grid shows your numbers as you type: an arrow for your rise, then one for your run.</span></li>
+        <span data-only="a">On Level 2 the grid shows your numbers as you type: an arrow for your rise, then one for your run.</span></li>
       <li><b>Work out the slope</b> and type it: a whole number, or a fraction. For a fraction, type
         the top, then <kbd>/</kbd> for the bar, then the bottom. <b>A fraction has to be in simplest
         form</b>: 6 over 4 is typed as 3 over 2, and 6 over 3 as 2. A negative fraction takes one minus

@@ -486,12 +486,12 @@ Then, manually:
   keyboard and screen-reader path, and the number pad shows in this level now, because
   there is a slope to type. Coordinates are left off the grid in this level
   on purpose: counting squares is the point.
-- **Slope Laser's Level 0 is pointing** (asked for on 2026-12-21): a straight shot, no
-  mirrors, nothing typed. It is first in `LEVELS` with id -1, because id 0 was Measure's
-  and scores are saved by id; Measure is kept, after it. The beam goes the way it is
+- **Slope Laser's pointing level** (asked for on 2026-12-21; built as "Level 0", now
+  Level 1): a straight shot, no mirrors, nothing typed. Its id is -1, because id 0 was
+  Measure's and scores are saved by id. The beam goes the way it is
   pointed (`aimPlan` in `src/puzzle.js`), so the right slope pointed away from the target
   misses. Version B is untouched.
-- **Level 0 is two drags, in order: the rise, then the run** (Dr. Cole, 2026-12-21: slope
+- **Pointing (Level 1) is two drags, in order: the rise, then the run** (Dr. Cole, 2026-12-21: slope
   is rise over run, so students see the vertical change first and the horizontal change
   after it, every time; the first build set both with one free drag, which was not what
   was asked for). Step 1 is a drag up or down, step 2 a drag left or right, and letting go
@@ -516,8 +516,8 @@ Then, manually:
   The other levels still draw the run before the rise. Not yet done: real devices.
   Each difference on the grid is named: its tag has "Rise" or "Run" over the subtraction
   (`drawTag` with a title, `src/board.js`).
-- **Level 1 shows the student's own rise and run on the grid as they type** (Dr. Cole,
-  2026-12-21; Level 1 only, Version A). Once both y-values are in the formula, an arrow
+- **Level 2 (one mirror; Level 1 before the renumbering) shows the student's own rise
+  and run on the grid as they type** (Dr. Cole, 2026-12-21; that level only, Version A). Once both y-values are in the formula, an arrow
   for the rise they make goes up or down from the point the leg starts at, with "Rise 5"
   or "Rise −5" at its tip; once both x-values are in, an arrow for the run goes across
   from the end of the rise, with "Run 3" at its tip (`updateLive` in `src/app.js`,
@@ -525,6 +525,14 @@ Then, manually:
   so a wrong box shows as arrows that do not end on the next point. Only the leg being
   worked on is shown, and the arrows go while a shot is in the air, on the result, and
   under "Show the work".
+- **Slope Laser's Version A starts at Measure, and its levels count from 1** (Dr. Cole,
+  2026-12-21). `LEVELS` in `src/puzzle.js` is in menu order: Measure (id 0), Level 1
+  pointing (id -1, was Level 0), Level 2 one mirror (id 1, was Level 1), Level 3 (id 2)
+  and Level 4 (id 3). A new player starts on the first entry, Measure (`loadProgress` in
+  `src/store.js`); a returning player still opens on the level they last played. Only the
+  order and the labels changed: the ids, and so the saved scores, are as they were. The
+  menu buttons in `index.html` follow the same order. Version B already counted its
+  stages from 1, after Measure, and is unchanged.
 - **Slope Laser's regular play fits one screen** (asked for on 2026-12-19: no scrolling
   to see the grid, the formula, Fire and the feedback). `fitScreen()` in `src/app.js`
   gives the grid the height that is left after everything else (`--fit` on `#boardWrap`)

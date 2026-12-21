@@ -14,22 +14,25 @@
 (function (SL) {
   'use strict';
 
-  /* Level 0 is the measuring level: the same grid and path as Level 1, but each leg's
+  /* Measure is the measuring level: the same grid and path as Level 2, but each leg's
      rise and run are measured on the grid (app.js, board.js) instead of worked out
-     from coordinates. It comes first. Its id is 0 so that scores saved for Levels 1 to 3
-     before it existed still belong to them. */
-  /* Level 0 (asked for on 2026-12-21) comes before all of them: a straight shot, no
-     mirrors, and nothing to type. The student points the laser with two drags on the grid,
-     the rise and then the run, and the game fills in the formula from the point aimed at. Its id is -1 because 0 was
-     taken by Measure, and saved scores are kept by id. */
+     from coordinates. Its id is 0 so that scores saved for the mirror levels before it
+     existed still belong to them. */
+  /* Pointing (asked for on 2026-12-21) is a straight shot, no mirrors, and nothing to
+     type. The student points the laser with two drags on the grid, the rise and then the
+     run, and the game fills in the formula from the point aimed at. Its id is -1 because
+     0 was taken by Measure, and saved scores are kept by id. */
+  /* Order and names (Dr. Cole, 2026-12-21): Measure is first in the menu and is where a
+     new player starts; the numbered levels after it count from 1 (Pointing was Level 0,
+     and the mirror levels were 1 to 3). The ids did not change, so saved scores stay put. */
   /* Every level's grid has all four quadrants, -8 to 8 on both axes (asked for on
-     2026-12-21; Level 0, Measure and Level 1 were Quadrant I, 0 to 10, before that). */
+     2026-12-21; Pointing, Measure and the one-mirror level were Quadrant I, 0 to 10, before that). */
   var LEVELS = [
-    { id: -1, aim: true, mirrors: 0, min: -8, max: 8, label: 'Level 0', detail: 'Point the laser', range: 'All four quadrants' },
     { id: 0, measure: true, mirrors: 1, min: -8, max: 8, label: 'Measure', detail: 'Rise and run', range: 'All four quadrants' },
-    { id: 1, mirrors: 1, min: -8, max: 8, label: 'Level 1', detail: '1 mirror', range: 'All four quadrants' },
-    { id: 2, mirrors: 2, min: -8, max: 8, label: 'Level 2', detail: '2 mirrors', range: 'All four quadrants' },
-    { id: 3, mirrors: 3, min: -8, max: 8, label: 'Level 3', detail: '3 mirrors', range: 'All four quadrants' }
+    { id: -1, aim: true, mirrors: 0, min: -8, max: 8, label: 'Level 1', detail: 'Point the laser', range: 'All four quadrants' },
+    { id: 1, mirrors: 1, min: -8, max: 8, label: 'Level 2', detail: '1 mirror', range: 'All four quadrants' },
+    { id: 2, mirrors: 2, min: -8, max: 8, label: 'Level 3', detail: '2 mirrors', range: 'All four quadrants' },
+    { id: 3, mirrors: 3, min: -8, max: 8, label: 'Level 4', detail: '3 mirrors', range: 'All four quadrants' }
   ];
 
   /* How often a puzzle carries one special leg. The rest have none: every leg rises
@@ -561,7 +564,7 @@
   }
 
   /*
-   * Level 0: the laser is pointed by hand, so the beam goes the way it was pointed
+   * Level 1 (pointing): the laser is pointed by hand, so the beam goes the way it was pointed
    * (run across, rise up), not merely along a slope. It hits when the target is on
    * that ray. Same step shape as shotPlan().
    */
