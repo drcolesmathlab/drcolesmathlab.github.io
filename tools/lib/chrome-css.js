@@ -246,33 +246,40 @@ a.app:hover .app-open .ico{transform:translateX(4px)}
   border-radius:0 10px 10px 0;padding:14px 17px;margin:14px 0}
 .callout.warn{border-left-color:var(--oc);background:var(--oc2)}
 
-/* ── The embedded app ────────────────────────────────────────────────────── */
+/* ── The app preview ─────────────────────────────────────────────────────── */
 .play-lead{color:var(--mu);font-size:.96rem;margin:8px 0 6px;max-width:70ch}
 
-/* An iframe is a single tab stop that drops a keyboard user into a document with
-   dozens of controls and no obvious way back. This link, placed BEFORE the frame,
-   is the escape hatch. Hidden until focused, then a visible chip. */
-.skip-embed{position:absolute;left:-9999px;display:inline-flex;align-items:center;
-  gap:7px;font-weight:800;font-size:.85rem;text-decoration:none}
-/* :focus, not :focus-visible — a skip link should show whenever it holds focus,
-   including when focus was moved programmatically. min-height keeps it at the 44px
-   target size; padding alone lands at 43.8px. */
-.skip-embed:focus{position:static;left:auto;background:var(--tc);color:var(--on-tc);
-  padding:11px 16px;min-height:44px;border-radius:9px;margin:10px 0 0}
-
+/* A still screenshot (tools/build-previews.js), not the live app. The frame keeps
+   each app's own height from site.config.js; cover fills it, anchored at the top
+   where every app keeps its title and main controls. */
 .play-frame{position:relative;margin:16px 0 12px;border:1px solid var(--sf2);
   border-radius:14px;overflow:hidden;background:var(--frame-bg);
   box-shadow:0 20px 50px -30px var(--shadow)}
-.play-embed{display:block;width:100%;height:100%;border:0}
+.play-preview{display:block;width:100%;height:100%;object-fit:cover;object-position:top center}
 ${frameRules}
 
-.play-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:6px}
-.btn-play-full{display:inline-flex;align-items:center;gap:8px;min-height:44px;
-  padding:10px 18px;background:var(--sf);border:1px solid var(--tc);
-  border-radius:10px;color:var(--tc);font-weight:900;font-size:.88rem;text-decoration:none}
-.btn-play-full:hover{background:var(--tc2)}
-.btn-play-full .ico{width:16px;height:16px}
-.play-note{color:var(--mu);font-size:.83rem}
+/* The scrim dims the picture so it reads as a preview, not a control, and so the
+   button keeps its contrast whatever the screenshot has behind it. The scrim and
+   the button use the DARK theme's colours in both themes, because the screenshots
+   are dark in both: light --tc (#0b6680) is only ~3:1 against the dimmed picture.
+   Dark --on-tc on dark --tc is measured by tools/check-contrast.js. */
+.play-scrim{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  padding:20px;background:rgba(5,6,16,.55)}
+.btn-play-try{display:inline-flex;align-items:center;justify-content:center;
+  min-height:56px;padding:14px 34px;background:${config.tokens['--tc']};color:${config.tokens['--on-tc']};
+  border-radius:14px;font-weight:900;font-size:1.25rem;text-decoration:none;
+  box-shadow:0 12px 32px -10px rgba(0,0,0,.7)}
+/* Stretched link: the button's ::after covers the whole scrim, and so the whole
+   picture, so a click anywhere on the preview opens the app. It is still one link
+   and one tab stop, and the focus ring stays on the button itself. */
+.btn-play-try::after{content:"";position:absolute;inset:0}
+.play-scrim{cursor:pointer}
+/* Hover lightens the background. NOT filter: a filter makes the button the
+   containing block for its own ::after, which would shrink the click area back to
+   the button the moment the pointer is over the picture. */
+.btn-play-try:hover,.play-frame:hover .btn-play-try{background:#5ce1ff}
+.btn-play-try:focus-visible{outline:3px solid #fff;outline-offset:4px;border-radius:14px}
+.play-note{color:var(--mu);font-size:.83rem;margin-bottom:6px}
 
 /* ── Footer + pager ──────────────────────────────────────────────────────── */
 footer.site{position:relative;z-index:1;margin-top:46px;padding-bottom:44px}

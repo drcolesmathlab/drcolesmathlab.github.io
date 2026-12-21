@@ -15,7 +15,7 @@
  *   /* SITE CHROME:START *\/   the app-page stylesheet, light/dark/auto  (app pages)
  *   <!-- TOPBAR:START -->      back link, "App 0N / NN", theme toggle   (app pages)
  *   <!-- PAGENAV:START -->     the sticky in-page section nav            (app pages)
- *   <!-- PLAY:START -->        the iframe embed block                    (app pages)
+ *   <!-- PLAY:START -->        the preview + "Try it now!" link          (app pages)
  *   <!-- A11Y:START -->        the honest accessibility statement        (app pages)
  *   /* HOME CHROME:START *\/   the home stylesheet, light/dark/auto      (home)
  *   <!-- THEME TOGGLE:START --> the Light / Dark / Auto buttons          (home)
@@ -433,27 +433,33 @@ function buildPageNav(app) {
   return `<div class="wrap">\n  <ul>\n${items}\n  </ul>\n</div>`;
 }
 
+/*
+ * The #play block: a still screenshot of the app with a "Try it now!" link centred on
+ * it. The link opens the app itself in the same tab (Back returns to this page), and
+ * its ::after (chrome-css.js) stretches over the whole picture, so a click anywhere
+ * on the preview does the same.
+ *
+ * The page used to embed the live app in an iframe. It now shows a picture instead,
+ * made by tools/build-previews.js: a desktop shot, and a phone shot swapped in at the
+ * same 640px breakpoint where the frame changes height. The frame keeps its per-app
+ * size from site.config.js, and object-fit:cover fills it.
+ */
 function buildPlay(app) {
-  const next = app.sections[1];
+  const img = `assets/preview-${app.slug}.jpg`;
+  const phone = `assets/preview-${app.slug}-phone.jpg`;
   return (
-    `<a class="skip-embed" href="#${next.id}">Skip past the interactive app</a>\n\n` +
     `<div class="play-frame" data-app="${app.slug}">\n` +
-    `  <iframe class="play-embed"\n` +
-    `          src="${app.payload}"\n` +
-    `          title="${esc(app.title)} — ${esc(app.subtitle)}"\n` +
-    `          allow="fullscreen"\n` +
-    `          referrerpolicy="no-referrer"\n` +
-    `          loading="lazy"></iframe>\n` +
+    `  <picture>\n` +
+    `    <source media="(max-width:640px)" srcset="${phone}">\n` +
+    `    <img class="play-preview" src="${img}" alt="Screenshot of ${esc(app.title)}" decoding="async">\n` +
+    `  </picture>\n` +
+    `  <div class="play-scrim">\n` +
+    `    <a class="btn-play-try" href="${app.payload}">Try it now!` +
+    `<span class="sr-only"> Open ${esc(app.title)}</span></a>\n` +
+    `  </div>\n` +
     `</div>\n\n` +
-    `<p class="play-actions">\n` +
-    `  <a class="btn-play-full" href="${app.payload}" target="_blank" rel="noopener">` +
-    `<span>Open full screen</span>${icon('external')}` +
-    `<span class="sr-only"> (opens in a new tab)</span></a>\n` +
-    // An embedded document does not receive key events until it holds focus. Saying so
-    // costs one line and saves the "the keys don't work" moment.
-    `  <span class="play-note">Click or tab into the app first so it receives your ` +
-    `keyboard. Works best on a screen at least 900&nbsp;px wide.</span>\n` +
-    `</p>`
+    `<p class="play-note">Works best on a screen at least 900&nbsp;px wide. ` +
+    `Use your browser's Back button to return to this page.</p>`
   );
 }
 
@@ -532,11 +538,11 @@ function buildA11y(app) {
   parts.push(
     `<h3>Accessibility, honestly</h3>`,
     `<p>The page around this app meets <strong>WCAG 2.1 AA</strong>: a skip link as the ` +
-      `first focusable element, a "skip past the interactive app" link before the frame so ` +
-      `keyboard users are never trapped inside it, verified colour contrast on every token ` +
+      `first focusable element, verified colour contrast on every token ` +
       `pair, visible focus rings, 44&nbsp;px touch targets, and full ` +
       `<code>prefers-reduced-motion</code> support.</p>`,
-    `<p>The app itself is an existing project embedded here, and it does not meet that bar ` +
+    `<p>The app itself, which opens from the "Try it now!" link, is an existing project, ` +
+      `and it does not meet that bar ` +
       `in full. Specifically: ${esc(app.a11y.notes)}</p>`
   );
 
@@ -653,7 +659,7 @@ function main() {
     for (const k of a.storageKeys) {
       must(
         !storage.has(k),
-        `localStorage key "${k}" is used by both ${storage.get(k)} and ${a.slug} — same-origin iframes share one storage area, so these would collide`,
+        `localStorage key "${k}" is used by both ${storage.get(k)} and ${a.slug} — every app is served from one origin and shares one storage area, so these would collide`,
         'config'
       );
       storage.set(k, a.slug);
@@ -772,16 +778,18 @@ function main() {
 
     if (page.kind === 'app') {
       must(/id="play"/.test(html), 'missing #play section', where);
-      must(/class="skip-embed"/.test(html), 'missing the skip-past-embed link', where);
       for (const s of page.app.sections) {
         must(new RegExp(`id="${s.id}"`).test(html), `missing section #${s.id}`, where);
       }
-      // The skip-embed link has to come before the iframe or it is useless.
-      must(
-        html.indexOf('class="skip-embed"') < html.indexOf('<iframe'),
-        'the skip-past-embed link must appear before the iframe',
-        where
-      );
+      // The preview pictures are made by tools/build-previews.js; a page pointing at a
+      // missing one shows an empty box. A warning, not a failure: build-previews measures
+      // the frame on the page this script writes, so for a new app this script has to
+      // run (and write the page) before its pictures can exist.
+      for (const f of [`assets/preview-${page.app.slug}.jpg`, `assets/preview-${page.app.slug}-phone.jpg`]) {
+        if (!fs.existsSync(path.join(REPO, f))) {
+          console.warn(`  ⚠ [${where}] missing ${f} — run: node tools/build-previews.js ${page.app.slug}`);
+        }
+      }
     }
 
     if (failures) continue;
@@ -794,7 +802,7 @@ function main() {
   /* -- payload stylesheets ------------------------------------------------- */
   /*
    * Each embedded app is a separate document, so it needs its own copy of the
-   * @font-face rules — the parent page's fonts do not cross the iframe boundary.
+   * @font-face rules — the page's fonts do not carry over to it.
    * Any stylesheet under apps/ carrying FONTS markers gets filled here.
    */
   const appsDir = path.join(REPO, 'apps');

@@ -379,24 +379,16 @@ a.app:hover .app-open .ico{transform:translateX(4px)}
   border-radius:0 10px 10px 0;padding:14px 17px;margin:14px 0}
 .callout.warn{border-left-color:var(--oc);background:var(--oc2)}
 
-/* ── The embedded app ────────────────────────────────────────────────────── */
+/* ── The app preview ─────────────────────────────────────────────────────── */
 .play-lead{color:var(--mu);font-size:.96rem;margin:8px 0 6px;max-width:70ch}
 
-/* An iframe is a single tab stop that drops a keyboard user into a document with
-   dozens of controls and no obvious way back. This link, placed BEFORE the frame,
-   is the escape hatch. Hidden until focused, then a visible chip. */
-.skip-embed{position:absolute;left:-9999px;display:inline-flex;align-items:center;
-  gap:7px;font-weight:800;font-size:.85rem;text-decoration:none}
-/* :focus, not :focus-visible — a skip link should show whenever it holds focus,
-   including when focus was moved programmatically. min-height keeps it at the 44px
-   target size; padding alone lands at 43.8px. */
-.skip-embed:focus{position:static;left:auto;background:var(--tc);color:var(--on-tc);
-  padding:11px 16px;min-height:44px;border-radius:9px;margin:10px 0 0}
-
+/* A still screenshot (tools/build-previews.js), not the live app. The frame keeps
+   each app's own height from site.config.js; cover fills it, anchored at the top
+   where every app keeps its title and main controls. */
 .play-frame{position:relative;margin:16px 0 12px;border:1px solid var(--sf2);
   border-radius:14px;overflow:hidden;background:var(--frame-bg);
   box-shadow:0 20px 50px -30px var(--shadow)}
-.play-embed{display:block;width:100%;height:100%;border:0}
+.play-preview{display:block;width:100%;height:100%;object-fit:cover;object-position:top center}
 .play-frame[data-app="transform-lab"]{height:clamp(620px, 80vh, 940px)}
 .play-frame[data-app="tiger-trail"]{height:clamp(440px, 76vh, 800px)}
 .play-frame[data-app="balancing-act"]{height:clamp(600px, 84vh, 900px)}
@@ -406,13 +398,28 @@ a.app:hover .app-open .ico{transform:translateX(4px)}
 .play-frame[data-app="scientific-notation-explorer"]{height:clamp(640px, 84vh, 960px)}
 .play-frame[data-app="slope-laser"]{height:clamp(640px, 84vh, 960px)}
 
-.play-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:6px}
-.btn-play-full{display:inline-flex;align-items:center;gap:8px;min-height:44px;
-  padding:10px 18px;background:var(--sf);border:1px solid var(--tc);
-  border-radius:10px;color:var(--tc);font-weight:900;font-size:.88rem;text-decoration:none}
-.btn-play-full:hover{background:var(--tc2)}
-.btn-play-full .ico{width:16px;height:16px}
-.play-note{color:var(--mu);font-size:.83rem}
+/* The scrim dims the picture so it reads as a preview, not a control, and so the
+   button keeps its contrast whatever the screenshot has behind it. The scrim and
+   the button use the DARK theme's colours in both themes, because the screenshots
+   are dark in both: light --tc (#0b6680) is only ~3:1 against the dimmed picture.
+   Dark --on-tc on dark --tc is measured by tools/check-contrast.js. */
+.play-scrim{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  padding:20px;background:rgba(5,6,16,.55)}
+.btn-play-try{display:inline-flex;align-items:center;justify-content:center;
+  min-height:56px;padding:14px 34px;background:#00d4ff;color:#04202b;
+  border-radius:14px;font-weight:900;font-size:1.25rem;text-decoration:none;
+  box-shadow:0 12px 32px -10px rgba(0,0,0,.7)}
+/* Stretched link: the button's ::after covers the whole scrim, and so the whole
+   picture, so a click anywhere on the preview opens the app. It is still one link
+   and one tab stop, and the focus ring stays on the button itself. */
+.btn-play-try::after{content:"";position:absolute;inset:0}
+.play-scrim{cursor:pointer}
+/* Hover lightens the background. NOT filter: a filter makes the button the
+   containing block for its own ::after, which would shrink the click area back to
+   the button the moment the pointer is over the picture. */
+.btn-play-try:hover,.play-frame:hover .btn-play-try{background:#5ce1ff}
+.btn-play-try:focus-visible{outline:3px solid #fff;outline-offset:4px;border-radius:14px}
+.play-note{color:var(--mu);font-size:.83rem;margin-bottom:6px}
 
 /* ── Footer + pager ──────────────────────────────────────────────────────── */
 footer.site{position:relative;z-index:1;margin-top:46px;padding-bottom:44px}
@@ -529,28 +536,24 @@ footer.site{position:relative;z-index:1;margin-top:46px;padding-bottom:44px}
   <div class="wrap">
 
     <section id="play" aria-labelledby="play-h">
-      <h2 id="play-h">Explore it here</h2>
+      <h2 id="play-h">Explore it</h2>
       <p class="play-lead">
         Drag the slider and the figure builds itself: a side length on the left, the square
         or cube on the right, and in the middle the notation that joins them. Everything is
         keyboard-operable except rotating the cube, which needs a pointer.
       </p>
       <!-- PLAY:START -->
-<a class="skip-embed" href="#how-to-play">Skip past the interactive app</a>
-
 <div class="play-frame" data-app="squares-cubes">
-  <iframe class="play-embed"
-          src="apps/squares-cubes/index.html"
-          title="Squares &amp; Cubes Explorer — See what the exponent is doing"
-          allow="fullscreen"
-          referrerpolicy="no-referrer"
-          loading="lazy"></iframe>
+  <picture>
+    <source media="(max-width:640px)" srcset="assets/preview-squares-cubes-phone.jpg">
+    <img class="play-preview" src="assets/preview-squares-cubes.jpg" alt="Screenshot of Squares &amp; Cubes Explorer" decoding="async">
+  </picture>
+  <div class="play-scrim">
+    <a class="btn-play-try" href="apps/squares-cubes/index.html">Try it now!<span class="sr-only"> Open Squares &amp; Cubes Explorer</span></a>
+  </div>
 </div>
 
-<p class="play-actions">
-  <a class="btn-play-full" href="apps/squares-cubes/index.html" target="_blank" rel="noopener"><span>Open full screen</span><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span class="sr-only"> (opens in a new tab)</span></a>
-  <span class="play-note">Click or tab into the app first so it receives your keyboard. Works best on a screen at least 900&nbsp;px wide.</span>
-</p>
+<p class="play-note">Works best on a screen at least 900&nbsp;px wide. Use your browser's Back button to return to this page.</p>
 <!-- PLAY:END -->
     </section>
 
@@ -699,8 +702,8 @@ footer.site{position:relative;z-index:1;margin-top:46px;padding-bottom:44px}
 
         <!-- A11Y:START -->
 <h3>Accessibility, honestly</h3>
-<p>The page around this app meets <strong>WCAG 2.1 AA</strong>: a skip link as the first focusable element, a "skip past the interactive app" link before the frame so keyboard users are never trapped inside it, verified colour contrast on every token pair, visible focus rings, 44&nbsp;px touch targets, and full <code>prefers-reduced-motion</code> support.</p>
-<p>The app itself is an existing project embedded here, and it does not meet that bar in full. Specifically: every control is a real button or a range input, the slider is fully operable with arrow keys, S/C/E/R/D drive the modes from the keyboard, there is no timer, and a live region announces the side length, the total and the notation on every change — so the arithmetic is available without seeing the figures. Two gaps. Rotating the cube is a drag with no keyboard equivalent, though it only changes the viewing angle and R returns it to the opening one. And the figures themselves — the square, the cube, the exploded layers — are decorative to a screen reader: the live region carries the count, but not the shape of it, which is the part the app exists to show.</p>
+<p>The page around this app meets <strong>WCAG 2.1 AA</strong>: a skip link as the first focusable element, verified colour contrast on every token pair, visible focus rings, 44&nbsp;px touch targets, and full <code>prefers-reduced-motion</code> support.</p>
+<p>The app itself, which opens from the "Try it now!" link, is an existing project, and it does not meet that bar in full. Specifically: every control is a real button or a range input, the slider is fully operable with arrow keys, S/C/E/R/D drive the modes from the keyboard, there is no timer, and a live region announces the side length, the total and the notation on every change — so the arithmetic is available without seeing the figures. Two gaps. Rotating the cube is a drag with no keyboard equivalent, though it only changes the viewing angle and R returns it to the opening one. And the figures themselves — the square, the cube, the exploded layers — are decorative to a screen reader: the live region carries the count, but not the shape of it, which is the part the app exists to show.</p>
 <p class="muted">This app stores nothing — no local storage, no cookies, no analytics, no network requests of any kind.</p>
 <!-- A11Y:END -->
       </div>

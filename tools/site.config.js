@@ -3,7 +3,7 @@
  *
  * Everything positional on the site is derived from this file: the home card grid,
  * "App 0N / NN" numbering, prev/next pager links, OG image filenames, canonical URLs,
- * footer meta, hero-fact counts, the per-app iframe box, and the honest accessibility
+ * footer meta, hero-fact counts, the per-app preview box, and the honest accessibility
  * paragraph in each page's #limits section.
  *
  * TO ADD AN APP:
@@ -81,9 +81,9 @@ module.exports = {
    * is darkened until it clears 4.5:1 as text on --bg and --sf; the neutrals match
    * the home page's light palette. tools/check-contrast.js measures both sets.
    *
-   * --frame-bg is the letterbox behind the embedded app. It stays dark in both
-   * themes: the apps themselves are dark-only, and a light box around a dark app
-   * would show as a bright seam while it loads or doesn't fill the frame.
+   * --frame-bg is the box behind the app's preview screenshot. It stays dark in both
+   * themes: the apps themselves are dark-only, and a light box around a dark picture
+   * would show as a bright seam while it loads.
    */
   tokens: {
     '--bg': '#050610',
@@ -235,7 +235,7 @@ module.exports = {
       },
 
       sections: [
-        { id: 'play',          label: 'Play',            heading: 'Try it here' },
+        { id: 'play',          label: 'Play',            heading: 'Try it' },
         { id: 'how-to-play',   label: 'How it works',    heading: 'How it works' },
         { id: 'skills',        label: 'Skills',          heading: 'What it teaches' },
         { id: 'tips',          label: 'Tips',            heading: 'Tips for getting the most out of it' },
@@ -282,7 +282,7 @@ module.exports = {
       },
 
       sections: [
-        { id: 'play',          label: 'Play',         heading: 'Play it here' },
+        { id: 'play',          label: 'Play',         heading: 'Play it' },
         { id: 'how-to-play',   label: 'Controls',     heading: 'How to play' },
         { id: 'rules-scoring', label: 'Scoring',      heading: 'Rules and scoring' },
         { id: 'skills',        label: 'Skills',       heading: 'What it teaches' },
@@ -342,7 +342,7 @@ module.exports = {
       },
 
       sections: [
-        { id: 'play',          label: 'Play',       heading: 'Play it here' },
+        { id: 'play',          label: 'Play',       heading: 'Play it' },
         { id: 'how-to-play',   label: 'Controls',   heading: 'How to play' },
         { id: 'rules-scoring', label: 'Scoring',    heading: 'Rules and scoring' },
         { id: 'skills',        label: 'Skills',     heading: 'What it teaches' },
@@ -395,7 +395,7 @@ module.exports = {
       },
 
       sections: [
-        { id: 'play',          label: 'Play',       heading: 'Play it here' },
+        { id: 'play',          label: 'Play',       heading: 'Play it' },
         { id: 'how-to-play',   label: 'Controls',   heading: 'How to play' },
         { id: 'rules-scoring', label: 'Scoring',    heading: 'Rules and scoring' },
         { id: 'skills',        label: 'Skills',     heading: 'What it teaches' },
@@ -453,7 +453,7 @@ module.exports = {
       },
 
       sections: [
-        { id: 'play',        label: 'Explore',      heading: 'Explore it here' },
+        { id: 'play',        label: 'Explore',      heading: 'Explore it' },
         { id: 'how-to-play', label: 'How it works', heading: 'How it works' },
         { id: 'skills',      label: 'Skills',       heading: 'What it teaches' },
         { id: 'tips',        label: 'Tips',         heading: 'Tips for getting the most out of it' },
@@ -514,7 +514,7 @@ module.exports = {
       },
 
       sections: [
-        { id: 'play',        label: 'Play',         heading: 'Play it here' },
+        { id: 'play',        label: 'Play',         heading: 'Play it' },
         { id: 'how-to-play', label: 'How it works', heading: 'How it works' },
         { id: 'skills',      label: 'Skills',       heading: 'What it teaches' },
         { id: 'tips',        label: 'Tips',         heading: 'Tips' },
@@ -583,7 +583,7 @@ module.exports = {
       },
 
       sections: [
-        { id: 'play',        label: 'Explore',      heading: 'Explore it here' },
+        { id: 'play',        label: 'Explore',      heading: 'Explore it' },
         { id: 'how-to-play', label: 'How it works', heading: 'How it works' },
         { id: 'skills',      label: 'Skills',       heading: 'What it teaches' },
         { id: 'tips',        label: 'Tips',         heading: 'Tips' },
@@ -616,8 +616,7 @@ module.exports = {
       // Two columns from 880px: the grid (a square as tall as the frame allows) beside
       // the formula card. The app sizes its own grid to the height it is given (fitScreen
       // in src/app.js), so a round fits a 645px frame (a 768px Chromebook screen) with no
-      // scrolling. At phone width the site's frame is shorter than that needs: there the
-      // page points to "Open full screen".
+      // scrolling. The page now shows a still preview in this box, not the live app.
       frame: { height: 'clamp(640px, 84vh, 960px)' },
 
       // progress-b belongs to Version B (apps/slope-laser/index.html?mode=b), which is in the
@@ -693,7 +692,7 @@ module.exports = {
       },
 
       sections: [
-        { id: 'play',          label: 'Play',       heading: 'Play it here' },
+        { id: 'play',          label: 'Play',       heading: 'Play it' },
         { id: 'how-to-play',   label: 'How to play', heading: 'How to play' },
         { id: 'rules-scoring', label: 'Scoring',    heading: 'Rules and scoring' },
         { id: 'skills',        label: 'Skills',     heading: 'What it teaches' },
