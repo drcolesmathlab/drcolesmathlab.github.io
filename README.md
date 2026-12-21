@@ -484,17 +484,34 @@ Then, manually:
   keyboard and screen-reader path, and the number pad shows in this level now, because
   there is a slope to type. Coordinates are left off the grid in this level
   on purpose: counting squares is the point.
-- **Slope Laser's Level 0 is pointing** (asked for on 2026-12-21, built in a hurry for a
-  class that day): a straight shot, no mirrors, nothing typed. It is first in `LEVELS`
-  with id -1, because id 0 was Measure's and scores are saved by id; Measure is kept, after
-  it. The student drags on the grid (`setAimTool`, `onAim` in `src/board.js`; the arrow
-  keys do the same) and the laser points at the grid point under the finger. The game
-  fills the formula boxes from the laser (point 1) and the point aimed at (point 2), draws
-  the run and the rise with the subtraction on each ("7 - 2 = 5"), and after the formula
-  writes a chain: the rise over the run, then the simplest form only when it differs
-  (`renderChain` in `src/app.js`). The beam goes the way it is pointed (`aimPlan` in
-  `src/puzzle.js`), so the right slope pointed away from the target misses. Version B is
-  untouched. Not yet done: a pass in large text and on real devices.
+- **Slope Laser's Level 0 is pointing** (asked for on 2026-12-21): a straight shot, no
+  mirrors, nothing typed. It is first in `LEVELS` with id -1, because id 0 was Measure's
+  and scores are saved by id; Measure is kept, after it. The beam goes the way it is
+  pointed (`aimPlan` in `src/puzzle.js`), so the right slope pointed away from the target
+  misses. Version B is untouched.
+- **Level 0 is two drags, in order: the rise, then the run** (Dr. Cole, 2026-12-21: slope
+  is rise over run, so students see the vertical change first and the horizontal change
+  after it, every time; the first build set both with one free drag, which was not what
+  was asked for). Step 1 is a drag up or down, step 2 a drag left or right, and letting go
+  sets the step. A drag can start anywhere on the grid; only the distance along the
+  step's own direction counts, in whole grid squares, with a soft tick for each one, and
+  the other direction is ignored. **A press that goes nowhere sets 0**: a flat shot is a
+  press for the rise and then a drag for the run, and a shot straight up is a drag and
+  then a press. A rise of 0 with a run of 0 points nowhere, so Fire waits. Once both are
+  set, the next press on the grid starts again from the rise. The two step buttons in the
+  card (`#aimRiseBtn`, `#aimRunBtn`) show which step is open and each number; pressing
+  the open step sets it where it is, and pressing a set step opens it again (setting the
+  rise again clears the run). The keyboard's way is the up and down arrows and Enter,
+  then the left and right arrows and Enter. The formula follows the order: the top boxes
+  fill with the rise, the bottom boxes with the run. On the grid the rise is drawn from
+  the laser first and the run from the top of it (`drawAim` and `riseFirst` in
+  `drawRiseRun`, `src/board.js`), and the result's triangle is drawn the same way in this
+  level. The state is `entry.aim = { rise, run, riseSet, runSet }` in `src/app.js`
+  (`aimMove`, `aimCommit`, `aimReopen`); the board only reports how far a drag has gone
+  (`onAim`). In the two levels where the grid is a tool for the finger, a touch on it is
+  cancelled for the browser (`touchstart` in `src/board.js`): without that a quick drag
+  was also read as a flick to scroll, and the next tap, the one on Fire, was swallowed.
+  The other levels still draw the run before the rise. Not yet done: real devices.
 - **Slope Laser's regular play fits one screen** (asked for on 2026-12-19: no scrolling
   to see the grid, the formula, Fire and the feedback). `fitScreen()` in `src/app.js`
   gives the grid the height that is left after everything else (`--fit` on `#boardWrap`)
