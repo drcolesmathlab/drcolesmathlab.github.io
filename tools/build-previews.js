@@ -114,6 +114,8 @@ async function main() {
         const shot = await ctx.newPage();
         await shot.goto(`${base}${app.payload}`, { waitUntil: 'load' });
         await shot.evaluate(() => document.fonts && document.fonts.ready);
+        // Slope Laser opens with its pre-quiz offer; the preview shows the app behind it.
+        await shot.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
         await shot.waitForTimeout(SETTLE_MS);
         await shot.screenshot({ path: out, type: 'jpeg', quality: QUALITY });
         await ctx.close();

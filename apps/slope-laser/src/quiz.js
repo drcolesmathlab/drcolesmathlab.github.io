@@ -92,16 +92,40 @@
   /* What to fix about how a slope is written, or ''. Says nothing about right or wrong. */
   function formNote(q, given) {
     if (q.input === 'choice' || blank(given)) return '';
-    var f = P.slopeForm(given);
+    var f = P.slopeForm(given), s = P.parseSlope(given);
+    // An answer is an integer, a simplified fraction, an exact decimal, or the word (Dr. Cole, 2026-12-22).
+    if (s && s.overZero) return 'A fraction with 0 on the bottom is not a finished answer. Say what that slope is.';
     if (f.ok) return '';
-    if (f.code === 'none') return 'That is not a slope yet. Type a whole number, a fraction like 3/2, or undefined.';
+    if (f.code === 'none') return 'That is not a slope yet. Type a whole number, a simplified fraction, an exact decimal, or undefined.';
     if (f.code === 'mixed') return 'Write it as one fraction, not a mixed number.';
     if (f.code === 'two-negatives') return 'There is a minus sign on the top and on the bottom. Simplify the signs.';
     if (f.code === 'zero' || f.code === 'whole') return 'Your fraction can be written as a whole number.';
     return 'Your fraction is not in simplest form yet.';
   }
 
-  SL.Quiz = { PLAN: PLAN, build: build, make: make, grade: grade, blank: blank, formNote: formNote };
+  /* The rows of the pre-quiz and post-quiz table, and the question types in each. */
+  var SKILLS = [
+    { id: 'riserun', label: 'Rise and run', types: ['riserun'] },
+    { id: 'graph', label: 'Slope from a graph', types: ['graph', 'path'] },
+    { id: 'setup', label: 'Setting up the formula', types: ['setup'] },
+    { id: 'points', label: 'Slope from two points', types: ['points'] },
+    { id: 'zero', label: 'Horizontal line', types: ['zero'] },
+    { id: 'undefined', label: 'Vertical line', types: ['undefined'] }
+  ];
+  function tally(questions, given) {
+    var out = { right: 0, total: questions.length, skills: {} };
+    SKILLS.forEach(function (k) {
+      var row = out.skills[k.id] = [0, 0];
+      questions.forEach(function (q, i) {
+        if (k.types.indexOf(q.type) < 0) return;
+        row[1]++;
+        if (grade(q, given[i])) { row[0]++; out.right++; }
+      });
+    });
+    return out;
+  }
+
+  SL.Quiz = { SKILLS: SKILLS, tally: tally, PLAN: PLAN, build: build, make: make, grade: grade, blank: blank, formNote: formNote };
 })(typeof module === 'object' && module.exports
   ? (module.exports = globalThis.SlopeLaser = globalThis.SlopeLaser || {})
   : (window.SlopeLaser = window.SlopeLaser || {}));

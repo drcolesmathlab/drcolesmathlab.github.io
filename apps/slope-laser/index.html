@@ -238,11 +238,12 @@
     <p class="sr-only" id="largeBtnNote">Every word and number at least 18 point, on the grid too.</p>
     <h3 class="menu-h" id="levelsH">Level</h3>
     <div class="levels" id="levelBtns" role="group" aria-labelledby="levelsH">
+      <a class="quiz-link" data-only="a" href="quiz.html?quiz=pre"><span class="lvl-n">Pre-quiz</span><span class="lvl-d" id="preState">Before you practice</span></a>
       <button type="button" class="lvl" data-level="0" aria-pressed="false"><span class="lvl-n">Measure</span><span class="lvl-d">Rise and run</span></button>
       <button type="button" class="lvl" data-level="-1" aria-pressed="false"><span class="lvl-n">Level 1</span><span class="lvl-d">Point the laser</span></button>
       <button type="button" class="lvl" data-level="1" aria-pressed="false"><span class="lvl-n">Level 2</span><span class="lvl-d">1 mirror</span></button>
       <button type="button" class="lvl" data-level="2" aria-pressed="false"><span class="lvl-n">Level 3</span><span class="lvl-d">2 mirrors</span></button>
-      <a class="quiz-link" href="quiz.html"><span class="lvl-n">Quiz</span><span class="lvl-d">Check yourself</span></a>
+      <a class="quiz-link" href="quiz.html"><span class="lvl-n">Post-quiz</span><span class="lvl-d" id="postState">Check yourself</span></a>
       <button type="button" class="lvl" data-level="3" aria-pressed="false"><span class="lvl-n">Level 4</span><span class="lvl-d">3 mirrors</span></button>
     </div>
     <p class="hint menu-note" id="menuNote" role="status" hidden></p>
@@ -253,6 +254,16 @@
   </dialog>
 
   <!-- ============================== DIALOGS ============================== -->
+  <!-- Shown when the game opens, until this browser has a pre-quiz score or a hit (Version A). -->
+  <dialog class="dlg" id="preDlg" aria-labelledby="preH">
+    <div class="dlg-head"><h2 id="preH">Start with the pre-quiz</h2></div>
+    <p>Ten slope questions before you practice. It is fine not to know the answers yet. After you practice,
+      the post-quiz shows both scores side by side, so you can see what you learned.</p>
+    <div class="pre-row">
+      <button type="button" class="btn" data-close>Skip for now</button>
+      <a class="btn pre-go" href="quiz.html?quiz=pre" autofocus>Take the pre-quiz</a>
+    </div>
+  </dialog>
   <dialog class="dlg" id="howDlg" aria-labelledby="howH">
     <div class="dlg-head">
       <h2 id="howH">How to play</h2>

@@ -389,6 +389,13 @@ P.LEVELS.forEach((L) => {
       if ((q.type === 'undefined') !== (right === 'undefined')) bad++;
     });
   }
+  eq(Q.formNote({ input: 'slope' }, '1.5') + Q.formNote({ input: 'slope' }, '-3/4') + Q.formNote({ input: 'slope' }, '-2'), '', 'quiz: integers, simplified fractions and exact decimals are taken');
+  ok(Q.formNote({ input: 'slope' }, '5/0') !== '' && Q.formNote({ input: 'slope' }, '1 1/2') !== '', 'quiz: 5/0 and 1 1/2 are asked to be finished');
+  ok(!Q.grade({ input: 'slope', answer: { n: 1, d: 3 } }, '0.33'), 'quiz: a rounded decimal is not right');
+  {
+    const qs = Q.build(rng), t = Q.tally(qs, qs.map((q) => (q.input === 'choice' ? q.choices.findIndex((c) => c.right) : P.fmtSlope(q.answer))));
+    eq([t.right, Object.values(t.skills).reduce((n, r) => n + r[1], 0)], [10, 10], 'quiz: a perfect quiz tallies 10, every question in one skill');
+  }
   eq(bad, 0, 'quiz: 1000 quizzes, every question sound');
   ok(orders.size > 900, 'quiz: the order is random');
   ok(Q.formNote({ input: 'slope' }, '6/4') !== '', 'quiz: 6/4 is asked to be simplified');

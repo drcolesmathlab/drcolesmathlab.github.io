@@ -1,10 +1,11 @@
 /*
  * store.js — what Slope Laser remembers between visits.
  *
- * Two localStorage keys, namespaced because every Math Lab app shares one storage
+ * Its localStorage keys, namespaced because every Math Lab app shares one storage
  * area (same-origin iframes):
  *   mathlab.slope-laser.progress   the level last played and each level's scores
  *   mathlab.slope-laser.progress-b the same for Version B's stages
+ *   mathlab.slope-laser.quiz       the pre-quiz score (the first one) and the latest post-quiz score
  *   mathlab.slope-laser.settings   sound, motion, coordinates, keypad, open stages, large text
  *
  * Storage can be missing or blocked (private windows, some school policies), so every
@@ -15,6 +16,8 @@
 
   var KEY_PROGRESS = 'mathlab.slope-laser.progress';
   var KEY_SETTINGS = 'mathlab.slope-laser.settings';
+
+  var KEY_QUIZ = 'mathlab.slope-laser.quiz';
 
   function read(key) {
     try {
@@ -57,7 +60,24 @@
     };
   }
 
+  /* Each result is { right, total, skills: { id: [right, total] }, practiced }, or null. */
+  function loadQuiz() {
+    var s = read(KEY_QUIZ) || {};
+    function good(r) { return r && typeof r.right === 'number' && r.total > 0 && r.skills && typeof r.skills === 'object' ? r : null; }
+    return { pre: good(s.pre), post: good(s.post) };
+  }
+  /* Has any target been hit in this browser, in either version? */
+  function practiced() {
+    return ['', 'b'].some(function (suffix) {
+      var levels = (read(keyFor(suffix)) || {}).levels || {};
+      return Object.keys(levels).some(function (id) { return levels[id] && count(levels[id].hits) > 0; });
+    });
+  }
+
   SL.Store = {
+    loadQuiz: loadQuiz,
+    saveQuiz: function (q) { return write(KEY_QUIZ, q); },
+    practiced: practiced,
     loadProgress: loadProgress,
     saveProgress: function (p, suffix) { return write(keyFor(suffix), p); },
     loadSettings: loadSettings,

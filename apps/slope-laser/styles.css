@@ -187,6 +187,9 @@ html[data-mode="b"] [data-only="a"] { display: none !important; }
 .menu-more .menu-item { justify-content: center; text-align: center; }
 .menu-note { color: var(--gold); font-weight: 700; }
 .levels { display: grid; gap: 6px; }
+.pre-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 16px; }
+.pre-row .btn { display: inline-flex; align-items: center; min-height: 48px; padding: 6px 18px; text-decoration: none; }
+.pre-go, .pre-go:hover { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 .quiz-link { text-decoration: none; }     /* the self-check quiz: a link among the level buttons */
 .lvl, .quiz-link {
   appearance: none; background: var(--panel-2);

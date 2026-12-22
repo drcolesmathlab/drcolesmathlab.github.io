@@ -15,7 +15,7 @@
   <header class="bar">
     <div class="title">
       <a class="wordmark" href="../../index.html" style="text-decoration:none"><b>Dr. Cole&rsquo;s</b> Math Lab</a>
-      <h1>Slope Quiz</h1>
+      <h1 id="qTitle">Slope Quiz</h1>
     </div>
     <a class="btn q-link" href="index.html">Back to the game</a>
   </header>
@@ -34,7 +34,7 @@
             <button type="button" class="btn undef" id="qUndef" aria-pressed="false">undefined</button>
           </div>
           <p class="q-line" id="qPreview"></p>
-          <p class="hint" id="qHelp">A whole number, or a fraction in simplest form. Type <kbd>/</kbd> for the fraction bar.</p>
+          <p class="hint" id="qHelp">A whole number, a fraction in simplest form, or an exact decimal (not rounded). Type <kbd>/</kbd> for the fraction bar.</p>
         </div>
         <fieldset id="qChoices"><legend class="sr-only">Choose one</legend><div id="qChoiceList"></div></fieldset>
         <p class="q-note" id="qNote" role="status"></p>
@@ -43,17 +43,27 @@
           <button type="submit" class="btn q-go" id="qNext">Next question</button>
         </div>
       </form>
-      <p class="hint">Your score and every solution come at the end. Nothing is saved or sent to anyone.</p>
+      <p class="hint">Your score and every solution come at the end. Your scores stay in this browser and are not sent to anyone.</p>
     </section>
 
     <section id="results" aria-labelledby="rScore" hidden>
       <div class="q-card">
         <h2 id="rScore" tabindex="-1"></h2>
-        <p>A worked solution for each question is below.</p>
+        <table class="q-table">
+          <caption class="sr-only">Pre-quiz and post-quiz results</caption>
+          <thead><tr><th scope="col">Skill</th><th scope="col">Pre-quiz</th><th scope="col">Post-quiz</th></tr></thead>
+          <tbody id="rRows"></tbody>
+        </table>
+        <p id="rNote"></p>
         <div class="q-nav">
           <a class="btn q-link" href="index.html">Back to the game</a>
-          <button type="button" class="btn q-go" id="again">New quiz</button>
+          <button type="button" class="btn q-go" id="again">New post-quiz</button>
         </div>
+        <details class="q-clear">
+          <summary>Sharing this computer?</summary>
+          <p>Clear both quiz scores so the next student can start with the pre-quiz.</p>
+          <button type="button" class="btn" id="clearBtn">Clear quiz scores</button>
+        </details>
       </div>
       <ol id="rList"></ol>
     </section>

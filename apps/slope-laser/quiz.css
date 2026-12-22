@@ -25,6 +25,15 @@ html.large .q-main { max-width: 900px; }
 .q-go, .q-go:hover { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 .q-state { margin-left: 8px; color: var(--miss); }
 .good .q-state { color: var(--good); }
+.q-table { width: 100%; border-collapse: collapse; }
+.q-table th, .q-table td { padding: 8px 6px; border-bottom: 1px solid var(--line-strong); text-align: center; }
+.q-table th:first-child { text-align: left; }
+.q-table thead th { color: var(--ink-faint); font-weight: 800; }
+.q-table tbody th { font-weight: 700; }
+.q-table td { white-space: nowrap; font-weight: 800; color: var(--ink); }
+.q-table tr.total > * { border-bottom: 0; font-weight: 900; color: var(--ink); font-size: max(var(--min-text), 1.125rem); }
+.q-clear summary { cursor: pointer; font-weight: 700; color: var(--ink-faint); min-height: 32px; }
+.q-clear p { margin: 6px 0 10px; }
 .q-work { display: grid; gap: 6px; }
 .q-graph { display: block; width: 100%; max-width: 400px; margin: 0 auto; background: var(--well); border-radius: 10px; }
 .q-graph .grid { stroke: #26243f; }

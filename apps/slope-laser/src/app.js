@@ -1893,5 +1893,21 @@
   board.resize();
   fitScreen();
 
+  /* The pre-quiz comes before any practice (Dr. Cole, 2026-12-22): offered each time the game
+     opens until there is a pre-quiz score or a hit. pageshow, because Back from the quiz can
+     bring this page out of the browser's cache with the old scores on it. */
+  if (!B) {
+    var showQuizScores = function () {
+      var quiz = Store.loadQuiz();
+      function put(id, r, none) { $(id).textContent = r ? 'Score: ' + r.right + ' of ' + r.total : none; }
+      put('preState', quiz.pre, 'Before you practice');
+      put('postState', quiz.post, 'Check yourself');
+      if (quiz.pre) closeDialog($('preDlg'));
+      return quiz;
+    };
+    window.addEventListener('pageshow', showQuizScores);
+    if (!showQuizScores().pre && !Store.practiced()) openDialog($('preDlg'));
+  }
+
   SL.App = { state: st, mode: MODE, board: board };   // for the browser tests only
 })(window.SlopeLaser = window.SlopeLaser || {});

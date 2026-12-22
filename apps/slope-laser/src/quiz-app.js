@@ -1,6 +1,8 @@
 /*
  * quiz-app.js — the self-check quiz's page: one question at a time, then the score and a
- * worked solution for every question. Nothing is saved or sent anywhere.
+ * worked solution for every question. quiz.html?quiz=pre is the pre-quiz, taken once, before
+ * practice; quiz.html is the post-quiz. Both scores are kept in this browser (store.js) and
+ * shown side by side. Nothing is sent anywhere.
  */
 (function (SL) {
   'use strict';
@@ -8,6 +10,12 @@
   function $(id) { return document.getElementById(id); }
   var settings = SL.Store.loadSettings();
   document.documentElement.classList.toggle('large', settings.large);
+
+  var PRE = /[?&]quiz=pre(&|$)/.test(window.location.search);
+  var NAME = PRE ? 'Pre-quiz' : 'Post-quiz';
+  $('qTitle').textContent = NAME;
+  document.title = NAME + ' \u2014 Slope Laser \u2014 Dr. Cole\u2019s Math Lab';
+  var saved = SL.Store.loadQuiz();
 
   var questions = [], given = [], at = 0, warned = false;
 
@@ -205,11 +213,15 @@
   }
 
   function finish() {
-    var right = 0, list = $('rList');
+    var result = Q.tally(questions, given), list = $('rList');
+    result.practiced = SL.Store.practiced();
+    saved = SL.Store.loadQuiz();             // another tab may have saved since this one opened
+    if (!PRE) saved.post = result;
+    else if (!saved.pre) saved.pre = result; // the first pre-quiz is the one that counts
+    SL.Store.saveQuiz(saved);
     list.textContent = '';
     questions.forEach(function (q, i) {
       var good = Q.grade(q, given[i]);
-      if (good) right++;
       var state = good ? '\u2713 Correct' : Q.blank(given[i]) ? 'No answer' : '\u2717 Not correct';
       var item = el('li', 'q-card ' + (good ? 'good' : 'miss'), [
         el('h3', '', ['Question ' + (i + 1) + ' ', el('span', 'q-state', state)]),
@@ -224,7 +236,30 @@
       item.appendChild(solution(q));
       list.appendChild(item);
     });
-    $('rScore').textContent = 'You got ' + right + ' out of ' + questions.length + ' (' + Math.round(100 * right / questions.length) + '%)';
+    showResults(NAME + ': you got ' + score(result), 'A worked solution for each question is below.');
+  }
+
+  function score(r) { return r.right + ' out of ' + r.total + ' (' + Math.round(100 * r.right / r.total) + '%)'; }
+
+  /* The two scores side by side, by skill. */
+  function showResults(title, text) {
+    var rows = $('rRows'), pre = saved.pre, post = saved.post;
+    rows.textContent = '';
+    function row(cls, label, a, b) {
+      var th = el('th', '', label);
+      th.scope = 'row';
+      rows.appendChild(el('tr', cls, [th, el('td', '', a), el('td', '', b)]));
+    }
+    Q.SKILLS.forEach(function (k) {
+      function cell(r) { return r && r.skills[k.id] ? r.skills[k.id][0] + ' of ' + r.skills[k.id][1] : '\u2014'; }
+      row('', k.label, cell(pre), cell(post));
+    });
+    row('total', 'Total', pre ? pre.right + ' of ' + pre.total : 'Not taken', post ? post.right + ' of ' + post.total : 'Not taken yet');
+    if (pre && pre.practiced) text += ' The pre-quiz was taken after some practice in the game.';
+    if (post) text += ' The post-quiz column is the latest try.';
+    $('rNote').textContent = text;
+    $('rScore').textContent = title;
+    $('again').hidden = PRE && !post;
     $('quiz').hidden = true;
     $('results').hidden = false;
     $('rScore').focus({ preventScroll: true });
@@ -240,6 +275,14 @@
     warned = false;
     note(''); preview();
   });
-  $('again').addEventListener('click', function () { start(true); });
-  start(false);
+  $('again').addEventListener('click', function () {
+    if (PRE) window.location.href = 'quiz.html'; else start(true);
+  });
+  $('clearBtn').addEventListener('click', function () {
+    if (!window.confirm('Clear the pre-quiz and post-quiz scores in this browser? This cannot be undone.')) return;
+    SL.Store.saveQuiz({ pre: null, post: null });
+    window.location.href = 'quiz.html?quiz=pre';
+  });
+  if (PRE && saved.pre) showResults('Pre-quiz: you got ' + score(saved.pre), 'You have already taken the pre-quiz.');
+  else start(false);
 })(window.SlopeLaser);

@@ -565,12 +565,14 @@ Then, manually:
   order and the labels changed: the ids, and so the saved scores, are as they were. The
   menu buttons in `index.html` follow the same order. Version B already counted its
   stages from 1, after Measure, and is unchanged.
-- **Slope Laser has a self-check quiz** (Dr. Cole, 2026-12-22): `quiz.html`, a page of its
-  own in the app's folder, linked from the menu between Level 3 and Level 4 (Version A
-  only). `PLAN` in `src/quiz.js` sets the ten question types; the numbers and the order
+- **Slope Laser has a pre-quiz and a post-quiz** (Dr. Cole, 2026-12-22): `quiz.html`, a page of its
+  own in the app's folder (Version A only). `quiz.html?quiz=pre` is first in the menu and
+  offered in a dialog (`#preDlg`) until there is a pre-quiz score or a hit; `quiz.html`,
+  the post-quiz, is between Level 3 and Level 4. Both are built from the same plan. `PLAN` in `src/quiz.js` sets the ten question types; the numbers and the order
   are new each time. Answers go through `src/puzzle.js`, so it accepts what the game
-  accepts, and an unsimplified fraction gets a prompt to fix it, not a mark against it.
-  The score and worked solutions show at the end (`src/quiz-app.js`); nothing is stored.
+  accepts (except a number over 0, which must be typed as undefined), and an unsimplified fraction gets a prompt to fix it, not a mark against it.
+  The score and worked solutions show at the end (`src/quiz-app.js`). The first pre-quiz and the latest post-quiz are kept in
+  `mathlab.slope-laser.quiz` and shown side by side by skill.
 - **Slope Laser's regular play fits one screen** (asked for on 2026-12-19: no scrolling
   to see the grid, the formula, Fire and the feedback). `fitScreen()` in `src/app.js`
   gives the grid the height that is left after everything else (`--fit` on `#boardWrap`)
