@@ -568,7 +568,7 @@ Then, manually:
 - **Slope Laser has a pre-quiz and a post-quiz** (Dr. Cole, 2026-12-22): `quiz.html`, a page of its
   own in the app's folder (Version A only). `quiz.html?quiz=pre` is first in the menu and
   offered in a dialog (`#preDlg`) until there is a pre-quiz score or a hit; `quiz.html`,
-  the post-quiz, is between Level 3 and Level 4. Both are built from the same plan. `PLAN` in `src/quiz.js` sets the ten question types; the numbers and the order
+  the post-quiz, is last, after Level 4 (moved from after Level 3 the same day). Both are built from the same plan. `PLAN` in `src/quiz.js` sets the ten question types; the numbers and the order
   are new each time. Answers go through `src/puzzle.js`, so it accepts what the game
   accepts (except a number over 0, which must be typed as undefined), and an unsimplified fraction gets a prompt to fix it, not a mark against it.
   The score and worked solutions show at the end (`src/quiz-app.js`). The first pre-quiz and the latest post-quiz are kept in
