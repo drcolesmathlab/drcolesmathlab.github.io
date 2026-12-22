@@ -187,7 +187,8 @@ html[data-mode="b"] [data-only="a"] { display: none !important; }
 .menu-more .menu-item { justify-content: center; text-align: center; }
 .menu-note { color: var(--gold); font-weight: 700; }
 .levels { display: grid; gap: 6px; }
-.lvl {
+.quiz-link { text-decoration: none; }     /* the self-check quiz: a link among the level buttons */
+.lvl, .quiz-link {
   appearance: none; background: var(--panel-2);
   border: 1px solid var(--line-strong); border-radius: 10px;
   min-height: 44px; padding: 4px 14px;
@@ -195,7 +196,7 @@ html[data-mode="b"] [data-only="a"] { display: none !important; }
 }
 .lvl-n { font-weight: 900; font-size: max(var(--min-text), 1rem); color: var(--ink); }
 .lvl-d { font-size: max(var(--min-text), 0.875rem); font-weight: 700; color: var(--ink-faint); }
-.lvl:hover { background: #1d1c3a; }
+.lvl:hover, .quiz-link:hover { background: #1d1c3a; }
 .lvl[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); }
 .lvl[aria-pressed="true"] .lvl-n,
 .lvl[aria-pressed="true"] .lvl-d { color: var(--on-brand); }
@@ -998,7 +999,7 @@ html.large .menu-btn { padding: 4px 14px; }
 html.large .menu-txt { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
 html.large .menu-ico { width: 26px; gap: 5px; }
 html.large .menu-ico i { height: 4px; }
-html.large .menu-item, html.large .lvl { min-height: var(--tap); }
+html.large .menu-item, html.large .lvl, html.large .quiz-link { min-height: var(--tap); }
 html.large .menu-more { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 1099px) { html.large .wordmark { display: none; } }
 @media (max-width: 699px) {

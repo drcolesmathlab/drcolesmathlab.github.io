@@ -366,6 +366,34 @@ P.LEVELS.forEach((L) => {
   eq(P.validate(pz), '', `fallback puzzle for level ${L.id}`);
 });
 
+// The self-check quiz: every question has one right answer, and its own answer grades as right.
+{
+  const { Quiz: Q } = require(path.join('..', 'apps', 'slope-laser', 'src', 'quiz.js'));
+  const rng = rngFrom(2212), orders = new Set();
+  let bad = 0;
+  for (let i = 0; i < 1000; i++) {
+    const qs = Q.build(rng);
+    orders.add(qs.map((q) => q.type).join());
+    if (qs.map((q) => q.type).sort().join() !== Q.PLAN.slice().sort().join()) bad++;
+    qs.forEach((q) => {
+      if (Q.grade(q, null) || Q.grade(q, '')) bad++;
+      if (q.input === 'choice') {
+        if (q.choices.length !== 4 || q.choices.filter((c, k) => Q.grade(q, k)).length !== 1) bad++;
+        if (new Set(q.choices.map((c) => JSON.stringify([c.setup, c.rise, c.run]))).size !== 4) bad++;
+        return;
+      }
+      const right = P.fmtSlope(q.answer);
+      if (!Q.grade(q, right) || Q.formNote(q, right)) bad++;
+      if (Q.grade(q, '77')) bad++;
+      if (q.type === 'zero' && right !== '0') bad++;
+      if ((q.type === 'undefined') !== (right === 'undefined')) bad++;
+    });
+  }
+  eq(bad, 0, 'quiz: 1000 quizzes, every question sound');
+  ok(orders.size > 900, 'quiz: the order is random');
+  ok(Q.formNote({ input: 'slope' }, '6/4') !== '', 'quiz: 6/4 is asked to be simplified');
+}
+
 // The beam's direction when the true leg is vertical and a number was typed.
 // Level 1 (pointing): the beam goes the way it is pointed, and hits when the target is on that ray.
 {

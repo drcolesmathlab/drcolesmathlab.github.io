@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slope Quiz — Slope Laser — Dr. Cole's Math Lab</title>
+<meta name="description" content="Ten new slope questions every time, with your score and a worked solution for each one at the end.">
+<meta name="theme-color" content="#050610">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="quiz.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the quiz</a>
+<div class="app">
+  <header class="bar">
+    <div class="title">
+      <a class="wordmark" href="../../index.html" style="text-decoration:none"><b>Dr. Cole&rsquo;s</b> Math Lab</a>
+      <h1>Slope Quiz</h1>
+    </div>
+    <a class="btn q-link" href="index.html">Back to the game</a>
+  </header>
+
+  <main id="main" class="q-main" tabindex="-1">
+    <noscript><p>This quiz needs JavaScript.</p></noscript>
+    <section id="quiz" aria-label="Quiz" hidden>
+      <form id="qForm" class="q-card" autocomplete="off">
+        <div class="q-top"><p id="qCount"></p><progress id="qBar" max="10" value="1" aria-hidden="true"></progress></div>
+        <h2 id="qPrompt" tabindex="-1"></h2>
+        <div id="qFigure"></div>
+        <div id="qTyped">
+          <div class="q-entry">
+            <label for="qInput">Slope</label>
+            <input class="box" id="qInput" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="12" aria-describedby="qHelp">
+            <button type="button" class="btn undef" id="qUndef" aria-pressed="false">undefined</button>
+          </div>
+          <p class="q-line" id="qPreview"></p>
+          <p class="hint" id="qHelp">A whole number, or a fraction in simplest form. Type <kbd>/</kbd> for the fraction bar.</p>
+        </div>
+        <fieldset id="qChoices"><legend class="sr-only">Choose one</legend><div id="qChoiceList"></div></fieldset>
+        <p class="q-note" id="qNote" role="status"></p>
+        <div class="q-nav">
+          <button type="button" class="btn" id="qBack">Back</button>
+          <button type="submit" class="btn q-go" id="qNext">Next question</button>
+        </div>
+      </form>
+      <p class="hint">Your score and every solution come at the end. Nothing is saved or sent to anyone.</p>
+    </section>
+
+    <section id="results" aria-labelledby="rScore" hidden>
+      <div class="q-card">
+        <h2 id="rScore" tabindex="-1"></h2>
+        <p>A worked solution for each question is below.</p>
+        <div class="q-nav">
+          <a class="btn q-link" href="index.html">Back to the game</a>
+          <button type="button" class="btn q-go" id="again">New quiz</button>
+        </div>
+      </div>
+      <ol id="rList"></ol>
+    </section>
+  </main>
+</div>
+<script src="src/puzzle.js"></script>
+<script src="src/store.js"></script>
+<script src="src/quiz.js"></script>
+<script src="src/quiz-app.js"></script>
+</body>
+</html>
