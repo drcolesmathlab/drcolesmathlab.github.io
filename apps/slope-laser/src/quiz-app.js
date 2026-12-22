@@ -85,29 +85,56 @@
       s('line', { x1: X(i), y1: Y(-8), x2: X(i), y2: Y(8), 'class': cls });
       s('line', { x1: X(-8), y1: Y(i), x2: X(8), y2: Y(i), 'class': cls });
     }
-    for (i = -8; i <= 8; i += 2) {
-      if (!i) continue;
-      s('text', { x: X(i), y: Y(0) + (big ? 24 : 14), 'class': 'tick', 'text-anchor': 'middle' }, num(i));
-      s('text', { x: X(0) - 5, y: Y(i) + (big ? 9 : 4), 'class': 'tick', 'text-anchor': 'end' }, num(i));
-    }
     q.points.forEach(function (p, k) {
       var n = q.points[k + 1];
       if (n) s('line', { x1: X(p.x), y1: Y(p.y), x2: X(n.x), y2: Y(n.y), 'class': k === q.leg ? 'beam on' : 'beam' });
     });
+    q.points.forEach(function (p) { s('circle', { cx: X(p.x), cy: Y(p.y), r: 5, 'class': 'dot' }); });
+
+    // Text goes on last, in front of the lines, and no two pieces overlap. The names are
+    // placed first, clear of the numbers wherever they can be; a number that a name still
+    // needs the room of is left out.
+    var th = big ? 22 : 11, tw = big ? 16 : 7.5, nh = big ? 28 : 16, ticks = [], names = [];
+    function hits(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
+    for (i = -8; i <= 8; i += 2) {
+      if (!i) continue;
+      var w = num(i).length * tw, base = Y(0) + (big ? 24 : 14), side = Y(i) + (big ? 9 : 4);
+      ticks.push({ t: num(i), x: X(i) - w / 2, y: base - th, w: w, h: th + 2, tx: X(i), ty: base, a: 'middle' });
+      ticks.push({ t: num(i), x: X(0) - 5 - w, y: side - th, w: w, h: th + 2, tx: X(0) - 5, ty: side, a: 'end' });
+    }
     q.points.forEach(function (p, k) {
-      // The name goes on the side away from the lines that meet here.
-      var dx = 0, dy = 0;
-      [q.points[k - 1], q.points[k + 1]].forEach(function (o) {
+      var w = p.name.length * (big ? 16.5 : 9.4) + (big ? 12 : 8), best = null, dx = 0, dy = 0;
+      [q.points[k - 1], q.points[k + 1]].forEach(function (o) {   // away from the lines that meet here
         if (!o) return;
         var len = Math.hypot(o.x - p.x, o.y - p.y);
-        dx -= (o.x - p.x) / len; dy -= (o.y - p.y) / len;
+        dx -= (o.x - p.x) / len; dy += (o.y - p.y) / len;
       });
-      var len = Math.hypot(dx, dy);
-      if (len < 0.01) { dx = 0; dy = 1; len = 1; }
-      var half = p.name.length * (big ? 7.6 : 4.6);
-      var x = X(p.x) + dx / len * (12 + half), y = Y(p.y) - dy / len * (big ? 25 : 18) + (big ? 9 : 5);
-      s('circle', { cx: X(p.x), cy: Y(p.y), r: 5, 'class': 'dot' });
-      s('text', { x: Math.max(half + 2, Math.min(358 - half, x)), y: Math.max(big ? 24 : 14, Math.min(354, y)), 'class': 'name', 'text-anchor': 'middle' }, p.name);
+      for (var far = 0; far < 6; far++) for (var a = 0; a < 16; a++) {
+        var turn = Math.ceil(a / 2) * Math.PI / 8 * (a % 2 ? 1 : -1), ang = Math.atan2(dy, dx) + turn;
+        var cx = X(p.x) + Math.cos(ang) * (9 + w / 2 + far * 12), cy = Y(p.y) + Math.sin(ang) * (9 + nh / 2 + far * 12);
+        var box = { x: Math.max(1, Math.min(359 - w, cx - w / 2)), y: Math.max(1, Math.min(359 - nh, cy - nh / 2)), w: w, h: nh };
+        var cost = Math.abs(turn) * 4 + far * 14;
+        names.forEach(function (n) { if (hits(box, n)) cost += 1000; });
+        ticks.forEach(function (t) { if (hits(box, t)) cost += 40; });
+        q.points.forEach(function (o, m) {
+          if (hits(box, { x: X(o.x) - 6, y: Y(o.y) - 6, w: 12, h: 12 })) cost += 60;
+          var n = q.points[m + 1];
+          for (var f = 0; n && f <= 60; f++) {
+            var lx = X(o.x + (n.x - o.x) * f / 60), ly = Y(o.y + (n.y - o.y) * f / 60);
+            if (lx > box.x && lx < box.x + w && ly > box.y && ly < box.y + nh) { cost += 30; break; }
+          }
+        });
+        if (!best || cost < best.cost) { best = box; best.cost = cost; }
+      }
+      best.name = p.name;
+      names.push(best);
+    });
+    ticks.forEach(function (t) {
+      if (names.some(function (n) { return hits(n, { x: t.x - 2, y: t.y - 2, w: t.w + 4, h: t.h + 4 }); })) return;
+      s('text', { x: t.tx, y: t.ty, 'class': 'tick', 'text-anchor': t.a }, t.t);
+    });
+    names.forEach(function (n) {
+      s('text', { x: n.x + n.w / 2, y: n.y + nh * 0.82, 'class': 'name', 'text-anchor': 'middle' }, n.name);
     });
     return svg;
   }

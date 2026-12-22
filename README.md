@@ -565,6 +565,11 @@ Then, manually:
   order and the labels changed: the ids, and so the saved scores, are as they were. The
   menu buttons in `index.html` follow the same order. Version B already counted its
   stages from 1, after Measure, and is unchanged.
+- **On Slope Laser's grid, text is drawn last and never overlaps** (Dr. Cole, 2026-12-22).
+  `drawText` in `src/board.js` runs after the beams and effects. New tags go through
+  `place()`, never straight to `drawTag`, so they keep clear of the name tags and each
+  other; an axis number that a tag needs the room of is left out. `board.textBoxes()`
+  returns every text box for tests. The quiz graphs (`src/quiz-app.js`) follow the same rule.
 - **Slope Laser has a pre-quiz and a post-quiz** (Dr. Cole, 2026-12-22): `quiz.html`, a page of its
   own in the app's folder (Version A only). `quiz.html?quiz=pre` is first in the menu and
   offered in a dialog (`#preDlg`) until there is a pre-quiz score or a hit; `quiz.html`,

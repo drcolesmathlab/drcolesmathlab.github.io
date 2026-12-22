@@ -52,6 +52,8 @@
       aimTool: false, pointing: null, aimDrag: null, onAim: null,
       // Level 2: the rise and the run the student's own formula boxes make, drawn as arrows
       live: null,
+      // what this frame has to write (TEXT, below), and the rise and run lines it keeps off
+      taken: [], tags: [], avoid: [], boxes: [],
       large: false, root: 16, edge: EDGE,
       t: 0, last: 0, onPick: null
     };
@@ -153,17 +155,18 @@
           pref = unit(node.x - other.x, -(node.y - other.y));
         }
         var base = Math.atan2(pref.y, pref.x), best = null;
-        for (var k = 0; k < 16; k++) {
+        for (var far = 0; far < 4; far++) for (var k = 0; k < 16; k++) {   // close by first, then further out
           var turn = Math.ceil(k / 2) * (TAU / 16) * (k % 2 ? 1 : -1);
           var ang = base + turn, c = Math.cos(ang), s = Math.sin(ang);
           var reach = node.kind === 'mirror' ? 9 + half * Math.abs(c * S.mirrors[i].tx + s * S.mirrors[i].ty) : r + 7;
+          reach += far * h * 0.7;
           var rect = { x: cx + c * (reach + w / 2) - w / 2, y: cy + s * (reach + h / 2) - h / 2, w: w, h: h };
-          var cost = Math.abs(turn) / Math.PI * 30;
+          var cost = Math.abs(turn) / Math.PI * 30 + far * 40;
           var over = Math.max(0, 3 - rect.x) + Math.max(0, rect.x + w - (S.size - 3)) +
                      Math.max(0, 3 - rect.y) + Math.max(0, rect.y + h - (S.size - 3));
           if (over > 0) cost += 1000 + over;
           var pad = { x: rect.x - 4, y: rect.y - 4, w: w + 8, h: h + 8 }, j;
-          for (j = 0; j < S.labels.length; j++) if (rectsOverlap(pad, S.labels[j].rect)) cost += 200;
+          for (j = 0; j < S.labels.length; j++) if (rectsOverlap(pad, S.labels[j].rect)) cost += 5000;
           for (j = 0; j < S.puzzle.legs.length; j++) {
             var A = nodes[S.puzzle.legs[j].from], B = nodes[S.puzzle.legs[j].to];
             if (rectHitsSeg(pad, sx(A.x), sy(A.y), sx(B.x), sy(B.y))) cost += 60;
@@ -406,9 +409,32 @@
       if (p.min < 0) { arrow(left, y0, -1, 0); arrow(x0, bottom, 0, 1); }
     }
 
+    /* ── TEXT ────────────────────────────────────────────────────────────────
+       All of it is drawn last, in front of the beams, the walls and everything else, and no
+       two pieces ever overlap (Dr. Cole, 2026-12-22). The points' name tags are placed by
+       layout(). The other tags (rise, run, a mirror's coordinates) are placed around those
+       by place(). An axis number or name that a tag needs the room of is left out. */
+    function drawText() {
+      var i;
+      S.boxes = S.taken.slice();
+      drawNumbers();
+      drawAxisNames();
+      drawLabels();
+      for (i = 0; i < S.tags.length; i++) S.tags[i]();
+    }
+    /* A bare number or letter on an axis: with a dark edge, so it reads in front of a beam. */
+    function axisText(t, x, y, fs) {
+      var w = ctx.measureText(t).width, left = ctx.textAlign === 'right' ? x - w : x - w / 2;
+      var box = { x: left, y: y - fs * 0.45, w: w, h: fs * 0.9 }, r = nodeR();
+      if (S.boxes.some(function (b) { return rectsOverlap(b, { x: box.x - 1, y: box.y - 1, w: w + 2, h: box.h + 2 }); })) return;
+      // On top of the laser, a mirror or the target it could not be read, so it is left out.
+      if (S.puzzle.nodes.some(function (n) { return Math.abs(sx(n.x) - left - w / 2) < r + w / 4 && Math.abs(sy(n.y) - y) < r + fs / 4; })) return;
+      S.boxes.push(box);
+      ctx.strokeText(t, x, y); ctx.fillText(t, x, y);
+    }
+
     /* The numbers along the axes: every unit when there is room, every second one when
-       there is not. Drawn after the walls. At the usual size a number never meets a wall;
-       with large text it can, so each number gets a dark edge that keeps it readable. */
+       there is not. */
     function drawNumbers() {
       var p = S.puzzle, k, x0 = sx(0), y0 = sy(0);
       var step = S.scale >= 30 ? 1 : 2;
@@ -424,10 +450,10 @@
         step = S.scale >= need ? 1 : S.scale * 2 >= need ? 2 : S.scale * 4 >= need ? 4 : 5;
         // The 0 at the origin goes when it would run into the first negative number.
         if (p.min < 0) zero = step * S.scale - ctx.measureText(P.fmtNum(-step)).width / 2 - fs * 0.45 - w0 >= fs * 0.8;
-        ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, fs * 0.28); ctx.strokeStyle = '#090a1c';
       }
-      function put(t, x, y) { if (big) ctx.strokeText(t, x, y); ctx.fillText(t, x, y); }
-      ctx.fillStyle = big ? '#c3cae6' : '#9aa3c7';
+      ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, fs * 0.28); ctx.strokeStyle = '#090a1c';
+      function put(t, x, y) { axisText(t, x, y, fs); }
+      ctx.fillStyle = '#c3cae6';
       ctx.textBaseline = 'middle';
       for (k = p.min; k <= p.max; k++) {
         if (k === 0 || k % step !== 0) continue;
@@ -440,8 +466,7 @@
       if (zero) put('0', x0 - fs * 0.45, y0 + fs * 0.95);
     }
 
-    /* The x and y at the ends of the axes. Drawn after the walls, so a wall beside an
-       axis never hides its name. */
+    /* The x and y at the ends of the axes. */
     function drawAxisNames() {
       var p = S.puzzle, ext = 0.48, a = clamp(S.scale * 0.2, 4, 8), fs = tickPx();
       var x0 = sx(0), y0 = sy(0), right = sx(p.max + ext), top = sy(p.max + ext);
@@ -449,8 +474,8 @@
       ctx.font = 'italic 800 ' + (fs + 2) + 'px ' + SANS;
       ctx.fillStyle = '#eef2ff';
       ctx.textAlign = 'center';
-      ctx.fillText('x', right - a, y0 - fs * 0.95);
-      ctx.fillText('y', x0 + fs * 0.95, Math.max(top + a, fs * 0.85 + 3));
+      axisText('x', right - a, y0 - fs * 0.95, fs);
+      axisText('y', x0 + fs * 0.95, Math.max(top + a, fs * 0.85 + 3), fs);
     }
 
     function beam(x1, y1, x2, y2, color, alpha) {
@@ -587,15 +612,8 @@
       ctx.beginPath(); ctx.arc(x, y, 3.5, 0, TAU); ctx.fill();
       if (S.showCoords) {
         var text = '(' + P.fmtNum(c.x) + ', ' + P.fmtNum(c.y) + ')';
-        ctx.font = 'bold ' + fs + 'px ' + MONO;
-        var w = ctx.measureText(text).width + fs * 0.9, h = fs * 1.5;
-        var tx = clamp(x, w / 2 + 3, S.size - w / 2 - 3);
-        var ty = y - r - h / 2 - 6 < h / 2 + 3 ? y + r + h / 2 + 6 : y - r - h / 2 - 6;
-        ctx.fillStyle = 'rgba(5,6,16,.92)';
-        roundRect(tx - w / 2, ty - h / 2, w, h, 6); ctx.fill();
-        ctx.lineWidth = 1.5; ctx.stroke();
-        ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(text, tx, ty + 0.5);
+        var box = tagBox(text), away = r + box.h / 2 + 6, beside = r + box.w / 2 + 6;
+        place(text, [[x, y - away], [x, y + away], [x + beside, y], [x - beside, y]], '', ctx.strokeStyle);
       }
       ctx.restore();
     }
@@ -635,28 +653,61 @@
       ctx.fillText(text, x, y + (title ? fs * 0.62 : 0.5));
       ctx.restore();
     }
-    /* Tags that keep out of the way: each takes the first of its spots that is off the
-       points' own labels, the points themselves and the tags placed before it. */
-    function placer(color) {
-      var taken = S.labels.map(function (l) { return l.rect; }), r = nodeR();
-      S.puzzle.nodes.forEach(function (n) { taken.push({ x: sx(n.x) - r, y: sy(n.y) - r, w: r * 2, h: r * 2 }); });
-      return function (text, spots, title, col) {
-        var box = tagBox(text, title), w = box.w, h = box.h, pick = null, least = Infinity;
-        var at = function (sp) { return { x: clamp(sp[0], w / 2 + 3, S.size - w / 2 - 3) - w / 2, y: clamp(sp[1], h / 2 + 3, S.size - h / 2 - 3) - h / 2, w: w, h: h }; };
-        // The first spot that is free; failing that (near the edge of the grid), the one
-        // that covers the least of what is already there.
-        spots.forEach(function (sp) {
-          if (least === 0) return;
-          var rect = at(sp), cover = 0;
-          taken.forEach(function (t) {
-            cover += Math.max(0, Math.min(rect.x + rect.w, t.x + t.w) - Math.max(rect.x, t.x)) *
-                     Math.max(0, Math.min(rect.y + rect.h, t.y + t.h) - Math.max(rect.y, t.y));
-          });
-          if (cover < least) { least = cover; pick = rect; }
+    /* Finds a tag its place and queues it for drawText. `spots` are where it reads best, in
+       order. It never goes on other text; it keeps off the points and the rise and run
+       lines where it can. When none of its spots is clear, the rest of the board is tried,
+       nearest first. */
+    function hitArea(a, b, pad) {
+      return Math.max(0, Math.min(a.x + a.w, b.x + b.w + pad) - Math.max(a.x, b.x - pad)) *
+             Math.max(0, Math.min(a.y + a.h, b.y + b.h + pad) - Math.max(a.y, b.y - pad));
+    }
+    /* The free spot nearest its point, for a name tag that has to give up its room. */
+    function moveLabel(l, wanted) {
+      var others = S.taken.filter(function (t) { return t !== l.rect; }).concat([wanted]), n = S.puzzle.nodes[l.node];
+      var w = l.rect.w, h = l.rect.h, best = null, r = nodeR();
+      for (var y = 3; y <= S.size - h - 3; y += 4) {
+        for (var x = 3; x <= S.size - w - 3; x += 4) {
+          var rect = { x: x, y: y, w: w, h: h };
+          if (others.some(function (t) { return hitArea(rect, t, 2) > 0; })) continue;
+          var d = Math.hypot(x + w / 2 - sx(n.x), y + h / 2 - sy(n.y));
+          S.puzzle.nodes.forEach(function (m) { if (hitArea(rect, { x: sx(m.x) - r, y: sy(m.y) - r, w: r * 2, h: r * 2 }, 0) > 0) d += 60; });
+          if (!best || d < best.d) best = { d: d, rect: rect };
+        }
+      }
+      if (!best) return;
+      S.taken[S.taken.indexOf(l.rect)] = best.rect;
+      l.rect = best.rect;
+    }
+    function place(text, spots, title, color) {
+      var box = tagBox(text, title), w = box.w, h = box.h, r = nodeR(), best = null;
+      function consider(x, y, cost) {
+        x = clamp(x, w / 2 + 3, S.size - w / 2 - 3); y = clamp(y, h / 2 + 3, S.size - h / 2 - 3);
+        if (best && cost >= best.cost) return;
+        var rect = { x: x - w / 2, y: y - h / 2, w: w, h: h };
+        S.taken.forEach(function (t, i) {      // a name tag can move over if it must; another tag cannot
+          var a = hitArea(rect, t, 2);
+          if (a > 0) cost += (i < S.labels.length ? 100000 : 1000000) + a;
         });
-        taken.push(pick);
-        drawTag(text, pick.x + w / 2, pick.y + h / 2, col || color, title);
-      };
+        S.puzzle.nodes.forEach(function (n) {
+          var a = hitArea(rect, { x: sx(n.x) - r, y: sy(n.y) - r, w: r * 2, h: r * 2 }, 0);
+          if (a > 0) cost += 300 + a;
+        });
+        S.avoid.forEach(function (l) { if (rectHitsSeg(rect, l[0], l[1], l[2], l[3])) cost += 120; });
+        if (!best || cost < best.cost) best = { cost: cost, rect: rect, x: x, y: y };
+      }
+      spots.forEach(function (sp, i) { consider(sp[0], sp[1], i * 4); });
+      if (best.cost >= 100) {
+        var gap = clamp(h / 5, 4, 10), x0 = spots[0][0], y0 = spots[0][1];
+        for (var y = h / 2 + 3; y <= S.size - h / 2; y += gap) {
+          for (var x = w / 2 + 3; x <= S.size - w / 2; x += gap) {
+            consider(x, y, 40 + Math.sqrt((x - x0) * (x - x0) + (y - y0) * (y - y0)));
+          }
+        }
+      }
+      // No room at all (large text on a phone): a point's name tag that is in the way moves over.
+      if (best.cost >= 100000) S.labels.forEach(function (l) { if (hitArea(best.rect, l.rect, 2) > 0) moveLabel(l, best.rect); });
+      S.taken.push(best.rect);
+      S.tags.push(function () { drawTag(text, best.x, best.y, color, title); });
     }
 
     /* A run (flat) and a rise (straight up or down) from point a to point b, each with its
@@ -672,6 +723,8 @@
       var ax = sx(wax), ay = sy(way), bx = sx(wbx), by = sy(wby), k;
       var first = !!opt.riseFirst;
       var cx = first ? ax : bx, cy = first ? by : ay;        // the corner, where the two meet
+      if (dx !== 0) S.avoid.push([ax, cy, bx, cy]);
+      if (dy !== 0) S.avoid.push([cx, ay, cx, by]);
       ctx.save();
       if (tool && !opt.noLine && (dx !== 0 || dy !== 0)) {
         ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = 0.45; ctx.lineWidth = 1.5; ctx.setLineDash([3, 6]);
@@ -715,7 +768,7 @@
       var riseTitle = opt.text ? 'Rise' : '', runTitle = opt.text ? 'Run' : '';
       var half = riseText ? tagBox(riseText, riseTitle).w / 2 : 0;
       if (first) {
-        var place = placer(color), r = nodeR();
+        var r = nodeR();
         var riseH = tagBox(riseText || '0', riseTitle).h, runH = tagBox(runText || '0', runTitle).h;
         // The rise's tag goes on the side the run does not: with no run yet, the roomier side.
         var side = dx > 0 ? -1 : dx < 0 ? 1 : (ax > S.size / 2 ? -1 : 1);
@@ -732,8 +785,12 @@
         }
         return;
       }
-      if (runText) drawTag(runText, (ax + bx) / 2, ay + (dy >= 0 ? gap : -gap), RUN_COLOR);
-      if (riseText) drawTag(riseText, bx + (dx >= 0 ? 1 : -1) * (opt.text ? half + fs * 0.7 : gap + fs * 1.6), (ay + by) / 2, RISE_COLOR);
+      // The run's tag outside the triangle, along its line; the rise's beside its line, also outside.
+      var side2 = dy >= 0 ? 1 : -1, rw = tagBox(riseText).w / 2 + fs * 0.6, outX = dx >= 0 ? 1 : -1, third = (bx - ax) * 0.25, up3 = (by - ay) * 0.25;
+      place(runText, [[(ax + bx) / 2, ay + side2 * gap], [(ax + bx) / 2 + third, ay + side2 * gap], [(ax + bx) / 2 - third, ay + side2 * gap],
+        [(ax + bx) / 2, ay - side2 * gap], [(ax + bx) / 2 + third, ay - side2 * gap]], '', RUN_COLOR);
+      place(riseText, [[bx + outX * rw, (ay + by) / 2], [bx + outX * rw, (ay + by) / 2 + up3], [bx + outX * rw, (ay + by) / 2 - up3],
+        [bx - outX * rw, (ay + by) / 2], [bx - outX * rw, (ay + by) / 2 - up3]], '', RISE_COLOR);
     }
 
     /* Level 1: where the laser is pointed, built the way it is set. The rise first,
@@ -813,10 +870,12 @@
       if (!v || !S.puzzle || S.shot || S.won || S.review >= 0) return;
       var leg = S.puzzle.legs[v.leg];
       if (!leg) return;
-      var A = S.puzzle.nodes[leg.from], color = LEG_COLORS[v.leg % LEG_COLORS.length];
+      var A = S.puzzle.nodes[leg.from];
       var rise = v.rise === null ? 0 : v.rise, run = v.run === null ? 0 : v.run;
       var ax = sx(A.x), ay = sy(A.y), ty = sy(A.y + rise), tx = sx(A.x + run);
-      var fs = fontPx(), r = nodeR(), place = placer(color);
+      var fs = fontPx(), r = nodeR();
+      if (v.rise !== null && rise !== 0) S.avoid.push([ax, ay, ax, ty]);
+      if (v.run !== null && run !== 0) S.avoid.push([ax, ty, tx, ty]);
       if (v.rise !== null && rise !== 0) arrow(ax, ay, ax, ty, RISE_COLOR);
       if (v.run !== null && run !== 0) arrow(ax, ty, tx, ty, RUN_COLOR);
       if (v.rise !== null) {                 // at the tip, past it; or beside it where that is taken
@@ -994,10 +1053,9 @@
       ctx.clearRect(0, 0, S.size, S.size);
       ctx.save();
       if (S.shake > 0.3) ctx.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake);
+      S.taken = S.labels.map(function (l) { return l.rect; }); S.tags = []; S.avoid = [];
       drawGrid();
       drawWalls();
-      drawNumbers();
-      drawAxisNames();
       if (S.review >= 0) drawTriangle(S.review);
       drawSight();
       drawBeams();
@@ -1007,11 +1065,11 @@
       for (var i = 1; i < nodes.length - 1; i++) drawMirror(nodes[i], i);
       drawLaser(nodes[0]);
       drawCursor();
-      drawLabels();
       drawMeasure();
       drawAim();
       drawLive();
       drawEffects();
+      drawText();
       ctx.restore();
     }
 
@@ -1177,6 +1235,8 @@
       setLarge: function (on) { S.large = !!on; if (S.puzzle) { fit(); layout(); } },
       /* How far past the grid the board reaches, in grid units (wider when the axis numbers are big). */
       edge: function () { return S.edge; },
+      /* For tests: the box of every piece of text on the grid right now. */
+      textBoxes: function () { draw(); return S.boxes; },
       metrics: function () { return { label: fontPx(), tick: tickPx(), edge: S.edge, size: S.size, scale: S.scale }; },
       /* Version B. Sight lines: [{ ax, ay, bx, by, hit: {x, y} | null, color, preview }]. */
       setSight: function (segs) {
